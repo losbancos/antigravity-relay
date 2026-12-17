@@ -10,8 +10,8 @@
     <a href="https://open-vsx.org/extension/phuonghuster7/antigravity-relay">
       <img src="https://img.shields.io/open-vsx/dt/phuonghuster7/antigravity-relay?style=flat-square&label=Downloads&color=10b981" alt="Open VSX Downloads" />
     </a>
-    <a href="https://github.com/phuonghuster7/antigravity-relay/releases">
-      <img src="https://img.shields.io/github/v/release/phuonghuster7/antigravity-relay?style=flat-square&label=Release&color=8b5cf6" alt="GitHub Release" />
+    <a href="https://github.com/losbancos/antigravity-relay/releases">
+      <img src="https://img.shields.io/github/v/release/losbancos/antigravity-relay?style=flat-square&label=Release&color=8b5cf6" alt="GitHub Release" />
     </a>
     <a href="LICENSE">
       <img src="https://img.shields.io/badge/License-MIT-f59e0b?style=flat-square" alt="MIT License" />
@@ -20,10 +20,10 @@
 
   <p>
     <a href="https://open-vsx.org/extension/phuonghuster7/antigravity-relay">Open VSX Registry</a> ·
-    <a href="https://github.com/phuonghuster7/antigravity-relay/releases">Download VSIX</a> ·
+    <a href="https://github.com/losbancos/antigravity-relay/releases">Download VSIX</a> ·
     <a href="#how-it-works">How It Works</a> ·
     <a href="#configuration">Configuration</a> ·
-    <a href="https://github.com/phuonghuster7/antigravity-relay/issues">Report Issue</a>
+    <a href="https://github.com/losbancos/antigravity-relay/issues">Report Issue</a>
   </p>
 </div>
 
@@ -80,7 +80,7 @@ antigravity-ide --install-extension phuonghuster7.antigravity-relay
 
 ### 2. From GitHub Releases (`.vsix`)
 
-Download the latest `.vsix` package from **[GitHub Releases](https://github.com/phuonghuster7/antigravity-relay/releases)** and install:
+Download the latest `.vsix` package from **[GitHub Releases](https://github.com/losbancos/antigravity-relay/releases)** and install:
 
 ```powershell
 antigravity-ide --install-extension antigravity-relay-1.1.4.vsix
@@ -89,7 +89,7 @@ antigravity-ide --install-extension antigravity-relay-1.1.4.vsix
 ### 3. Build from Source
 
 ```bash
-git clone https://github.com/phuonghuster7/antigravity-relay.git
+git clone https://github.com/losbancos/antigravity-relay.git
 cd antigravity-relay
 npm install --omit=dev
 npx @vscode/vsce package
