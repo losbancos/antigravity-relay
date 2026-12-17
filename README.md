@@ -4,14 +4,11 @@
   <p><strong>Zero-downtime multi-account hot switching and unified Gemini &amp; Claude quota dashboard for Antigravity IDE.</strong></p>
 
   <p>
-    <a href="https://open-vsx.org/extension/phuonghuster7/antigravity-relay">
-      <img src="https://img.shields.io/open-vsx/v/phuonghuster7/antigravity-relay?style=flat-square&label=Open%20VSX&color=3b82f6" alt="Open VSX Version" />
-    </a>
-    <a href="https://open-vsx.org/extension/phuonghuster7/antigravity-relay">
-      <img src="https://img.shields.io/open-vsx/dt/phuonghuster7/antigravity-relay?style=flat-square&label=Downloads&color=10b981" alt="Open VSX Downloads" />
-    </a>
     <a href="https://github.com/losbancos/antigravity-relay/releases">
       <img src="https://img.shields.io/github/v/release/losbancos/antigravity-relay?style=flat-square&label=Release&color=8b5cf6" alt="GitHub Release" />
+    </a>
+    <a href="https://github.com/losbancos/antigravity-relay/stargazers">
+      <img src="https://img.shields.io/github/stars/losbancos/antigravity-relay?style=flat-square&color=3b82f6" alt="GitHub Stars" />
     </a>
     <a href="LICENSE">
       <img src="https://img.shields.io/badge/License-MIT-f59e0b?style=flat-square" alt="MIT License" />
@@ -19,9 +16,10 @@
   </p>
 
   <p>
-    <a href="https://open-vsx.org/extension/phuonghuster7/antigravity-relay">Open VSX Registry</a> ·
+    <a href="#installation">Installation</a> ·
+    <a href="#option-2-install-from-github-source">AI Auto-Install Prompt</a> ·
     <a href="https://github.com/losbancos/antigravity-relay/releases">Download VSIX</a> ·
-    <a href="#how-it-works">How It Works</a> ·
+    <a href="#dashboard-preview">Preview</a> ·
     <a href="#configuration">Configuration</a> ·
     <a href="https://github.com/losbancos/antigravity-relay/issues">Report Issue</a>
   </p>
@@ -61,39 +59,48 @@
 
 ## Installation
 
-### 1. From Antigravity IDE Extensions Panel (Open VSX)
+Choose either of the two installation methods below:
 
-Available directly on the **[Open VSX Registry](https://open-vsx.org/extension/phuonghuster7/antigravity-relay)**:
+### Option 1: Install from GitHub Releases (`.vsix` — Fastest)
 
-1. Open Extensions in Antigravity IDE (`Ctrl+Shift+X`) and search for **`Antigravity Relay`** or **`phuonghuster7.antigravity-relay`**.
-2. Or install via Quick Open (`Ctrl+P`):
+1. Download the latest `antigravity-relay-*.vsix` package from **[GitHub Releases](https://github.com/losbancos/antigravity-relay/releases)**.
+2. Install via CLI:
+
+```powershell
+antigravity-ide --install-extension antigravity-relay-1.1.5.vsix
+```
+
+Or in Antigravity IDE: open **Extensions** (`Ctrl+Shift+X`) → click `...` (Views and More Actions) → **Install from VSIX...** → select the downloaded `.vsix` file, then reload the window.
+
+---
+
+### Option 2: Install from GitHub Source
+
+#### A. One-Click AI Agent Install (Copy & Paste Prompt into Antigravity IDE)
+
+Copy the prompt below and paste it directly into **Antigravity IDE** (or your AI coding assistant) to automatically clone, build, and install the extension:
 
 ```text
-ext install phuonghuster7.antigravity-relay
+Install the Antigravity Relay VS Code/Antigravity IDE extension from GitHub repo https://github.com/losbancos/antigravity-relay.git:
+1. Clone https://github.com/losbancos/antigravity-relay.git into a temporary directory (e.g. ~/.cache/antigravity-relay-src or %TEMP%\antigravity-relay-src; remove/update any existing temp clone first).
+2. Inside the cloned folder, run `npm install --omit=dev` and verify syntax with `npm run check`.
+3. Package the extension into a `.vsix` file using `npx --yes @vscode/vsce package`.
+4. Install the generated `.vsix` into Antigravity IDE by running `antigravity-ide --install-extension <generated-vsix-path>` (if `antigravity-ide` is not in PATH, locate the Antigravity IDE CLI binary on Windows/macOS/Linux, or as a fallback extract the extension into `~/.antigravity-ide/extensions/` and remove any older version folder).
+5. Verify the installation succeeded and tell me to run `Developer: Reload Window` in Antigravity IDE to activate it.
 ```
 
-3. Or install from CLI:
-
-```powershell
-antigravity-ide --install-extension phuonghuster7.antigravity-relay
-```
-
-### 2. From GitHub Releases (`.vsix`)
-
-Download the latest `.vsix` package from **[GitHub Releases](https://github.com/losbancos/antigravity-relay/releases)** and install:
-
-```powershell
-antigravity-ide --install-extension antigravity-relay-1.1.4.vsix
-```
-
-### 3. Build from Source
+#### B. Manual Build from Source
 
 ```bash
 git clone https://github.com/losbancos/antigravity-relay.git
 cd antigravity-relay
 npm install --omit=dev
-npx @vscode/vsce package
+npm run check
+npx --yes @vscode/vsce package
+antigravity-ide --install-extension antigravity-relay-1.1.5.vsix
 ```
+
+> **Note:** After installing or updating, run **`Developer: Reload Window`** (`Ctrl+Shift+P`) in Antigravity IDE.
 
 ---
 
@@ -182,6 +189,7 @@ Core settings can be edited directly in **Dashboard → Tools & Settings → Aut
 
 ## Changelog
 
+- **v1.1.5**: Redesigned the Dashboard into a unified multi-account grid & table view with consolidated **Gemini** and **Claude** quota bars, summary strip (**Accounts Pool**, **Active Account**, **Best Gemini**, **Best Claude**), search/filter/sort controls, collapsible **Tools & Settings** drawer, production quota endpoint priority with 403 fallback, and `antigravityRelay.autoRotateQuota` disabled by default (`false`).
 - **v1.1.4**: Added `onWebviewPanel:antigravityRelayDashboard` activation event, `switchAck`/`switchDone` handshake with `3.5s` stale-tab auto-recovery notice and `25s` timeout safety, duplicate-panel guard in `DashboardProvider.revive`, and a built-in `Antigravity Relay` OutputChannel.
 - **v1.1.3**: Registered `WebviewPanelSerializer` (`DashboardProvider.revive`) so open Dashboard tabs stay responsive across Extension Host restarts, added instant `⏳ Switching...` button feedback, hardened `switchAccount` argument/error handling, and added explicit reload warning when backend restarts hit the safety rate limit.
 - **v1.1.2**: Added reset-aware cache sorting (tracking 5h & weekly resets, skipping accounts still waiting for reset, and moving exhausted accounts to the end of the queue), early-stop single-probe candidate validation, randomized poll jitter (±20%), hourly rotation cap (`antigravityRelay.maxAutoRotatesPerHour`), and staggered sequential `refreshAllAccounts`.
