@@ -524,17 +524,18 @@ class AccountManager {
                 if (status === 401) {
                     throw e;
                 }
-                if (status === 429 || (status && status >= 500)) {
+                if (status === 429 || status === 403 || (status && status >= 500)) {
                     console.warn(`[Relay] LoadCodeAssist failed at ${ep} with ${status}, trying next endpoint...`);
                     continue;
                 }
                 console.warn(`[Relay] Failed to fetch project info at ${ep}`, e.message);
-                break; // Stop for other errors like 403
+                break;
             }
         }
         finalProjectId = finalProjectId || "bamboo-precept-lgxtn";
         let finalResponse = null;
         let lastError = null;
+        let sawForbidden = false;
         for (const ep of constants_1.QUOTA_API_ENDPOINTS) {
             try {
                 const response = await (0, httpClient_1.httpPost)(ep, { project: finalProjectId }, {
@@ -547,7 +548,9 @@ class AccountManager {
                     timeout: 10000
                 });
                 if (response.status === 403) {
-                    return { is_forbidden: true, models: [], tier };
+                    sawForbidden = true;
+                    console.warn(`[Relay] Quota API 403 at ${ep}, trying next endpoint...`);
+                    continue;
                 }
                 finalResponse = response;
                 break; // Success, exit loop
@@ -557,7 +560,16 @@ class AccountManager {
                 const statusText = quotaErr.response?.statusText || '';
                 const errMsg = quotaErr.message || 'Unknown error';
                 if (status === 403) {
-                    return { is_forbidden: true, models: [], tier };
+                    sawForbidden = true;
+                    lastError = {
+                        is_forbidden: true,
+                        error_status: 403,
+                        error_message: 'HTTP 403 Forbidden',
+                        models: [],
+                        tier
+                    };
+                    console.warn(`[Relay] Quota API 403 at ${ep}, trying next endpoint...`);
+                    continue;
                 }
                 if (status === 401) {
                     throw quotaErr;
@@ -574,12 +586,15 @@ class AccountManager {
                     console.warn(`[Relay] Quota API 429/5xx at ${ep}, falling back to next endpoint...`);
                     continue;
                 }
-                // For other errors (e.g., mismatch, 403), don't fallback, just return error
+                // For other errors (e.g., mismatch), don't fallback, just return error
                 console.warn(`[Relay] Quota API error at ${ep}: HTTP ${status || 'N/A'} - ${errMsg}`);
                 return lastError;
             }
         }
         if (!finalResponse) {
+            if (sawForbidden) {
+                return { is_forbidden: true, models: [], tier };
+            }
             return lastError || { is_error: true, error_message: 'All endpoints exhausted', models: [], tier };
         }
         const modelsData = finalResponse.data.models || {};
@@ -821,7 +836,7 @@ class AccountManager {
                 if (status === 401) {
                     throw e;
                 }
-                if (status === 429 || (status && status >= 500)) {
+                if (status === 429 || status === 403 || (status && status >= 500)) {
                     console.warn(`[Relay] QuotaSummary failed at ${ep} with ${status}, falling back...`);
                     continue;
                 }

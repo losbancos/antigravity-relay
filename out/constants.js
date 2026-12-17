@@ -46,19 +46,19 @@ exports.CLIENT_ID = Buffer.from([107,106,109,107,106,106,108,106,108,106,111,99,
 exports.CLIENT_SECRET = Buffer.from([29,21,25,9,10,2,119,17,111,98,28,13,8,110,98,108,22,62,22,16,107,55,22,24,98,41,2,25,110,32,108,43,30,27,60].map(b => b ^ 0x5A)).toString("utf8");
 exports.TOKEN_URL = "https://oauth2.googleapis.com/token";
 exports.QUOTA_API_ENDPOINTS = [
-    "https://daily-cloudcode-pa.sandbox.googleapis.com/v1internal:fetchAvailableModels",
     "https://daily-cloudcode-pa.googleapis.com/v1internal:fetchAvailableModels",
-    "https://cloudcode-pa.googleapis.com/v1internal:fetchAvailableModels"
+    "https://cloudcode-pa.googleapis.com/v1internal:fetchAvailableModels",
+    "https://daily-cloudcode-pa.sandbox.googleapis.com/v1internal:fetchAvailableModels"
 ];
 exports.LOAD_CODE_ASSIST_ENDPOINTS = [
-    "https://daily-cloudcode-pa.sandbox.googleapis.com/v1internal:loadCodeAssist",
     "https://daily-cloudcode-pa.googleapis.com/v1internal:loadCodeAssist",
-    "https://cloudcode-pa.googleapis.com/v1internal:loadCodeAssist"
+    "https://cloudcode-pa.googleapis.com/v1internal:loadCodeAssist",
+    "https://daily-cloudcode-pa.sandbox.googleapis.com/v1internal:loadCodeAssist"
 ];
 exports.QUOTA_SUMMARY_ENDPOINTS = [
-    "https://daily-cloudcode-pa.sandbox.googleapis.com/v1internal:retrieveUserQuotaSummary",
     "https://daily-cloudcode-pa.googleapis.com/v1internal:retrieveUserQuotaSummary",
-    "https://cloudcode-pa.googleapis.com/v1internal:retrieveUserQuotaSummary"
+    "https://cloudcode-pa.googleapis.com/v1internal:retrieveUserQuotaSummary",
+    "https://daily-cloudcode-pa.sandbox.googleapis.com/v1internal:retrieveUserQuotaSummary"
 ];
 exports.QUOTA_API_URL = exports.QUOTA_API_ENDPOINTS[0];
 exports.LOAD_CODE_ASSIST_URL = exports.LOAD_CODE_ASSIST_ENDPOINTS[0];
