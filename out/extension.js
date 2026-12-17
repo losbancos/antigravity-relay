@@ -557,7 +557,7 @@ function activate(context) {
         const rawPoll = Number(cfg.get('autoRotatePollSeconds', 45));
         const rawMaxPerHour = Number(cfg.get('maxAutoRotatesPerHour', 6));
         return {
-            enabled: Boolean(cfg.get('autoRotateQuota', true)),
+            enabled: Boolean(cfg.get('autoRotateQuota', false)),
             threshold: Number.isFinite(rawThreshold) ? Math.max(0, Math.min(50, rawThreshold)) : 5,
             groupPref: cfg.get('autoRotateGroup', 'auto'),
             pollSeconds: Number.isFinite(rawPoll) ? Math.max(15, Math.min(300, rawPoll)) : 45,

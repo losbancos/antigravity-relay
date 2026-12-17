@@ -340,14 +340,14 @@ class DashboardProvider {
             .replace(/"/g, '&quot;');
     }
     _getDefaultAutoRotateStatus() {
-        let enabled = true;
+        let enabled = false;
         let threshold = 5;
         let group = 'auto';
         let pollSeconds = 45;
         let maxPerHour = 6;
         try {
             const cfg = vscode.workspace.getConfiguration('antigravityRelay');
-            enabled = cfg.get('autoRotateQuota', true);
+            enabled = cfg.get('autoRotateQuota', false);
             threshold = cfg.get('autoRotateThreshold', 5);
             group = cfg.get('autoRotateGroup', 'auto');
             pollSeconds = cfg.get('autoRotatePollSeconds', 45);
@@ -513,265 +513,426 @@ class DashboardProvider {
                     }
                     body {
                         font-family: var(--vscode-font-family, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif);
-                        padding: 6px;
+                        padding: 10px 14px;
                         margin: 0;
                         color: var(--text-primary);
                         background-color: var(--vscode-editor-background);
-                        line-height: 1.3;
+                        line-height: 1.35;
                         overflow-x: hidden;
                     }
-                    /* Header Area */
+                    /* Compact Header */
                     .header {
-                        margin-bottom: 12px;
+                        margin-bottom: 10px;
                         display: flex;
                         flex-direction: column;
-                        gap: 10px;
+                        gap: 8px;
                     }
                     .header-top-row {
                         display: flex;
                         justify-content: space-between;
                         align-items: center;
-                        gap: 2px;
-                        padding: 8px 0 4px 0;
-                    }
-                    .header-bottom-row {
-                        display: flex;
-                        justify-content: space-between;
-                        align-items: center;
                         flex-wrap: wrap;
-                        gap: 6px;
-                        padding: 6px 0;
+                        gap: 10px;
+                        padding-bottom: 8px;
+                        border-bottom: 1px solid var(--border-color);
                     }
                     .header-title-section {
                         display: flex;
                         align-items: center;
-                        gap: 2px;
+                        gap: 10px;
                     }
                     .header h1 {
                         margin: 0;
-                        font-size: 28px;
+                        font-size: 18px;
                         font-weight: 700;
-                        letter-spacing: -0.5px;
+                        letter-spacing: -0.3px;
                         background: linear-gradient(135deg, var(--text-primary) 0%, var(--primary-blue) 100%);
                         -webkit-background-clip: text;
                         -webkit-text-fill-color: transparent;
                         white-space: nowrap;
                     }
-                    .header-actions {
+                    .header-right-controls {
                         display: flex;
                         align-items: center;
                         flex-wrap: wrap;
-                        gap: 4px;
-                    }
-
-                    /* Tabs - Sidebar Style */
-                    #tabViewContainer {
-                        display: flex;
                         gap: 8px;
-                        align-items: flex-start;
                     }
-                    #panelContainer {
-                        flex: 1;
-                        min-width: 0;
-                    }
-                    .tabs {
+                    .header-toolbar-row {
                         display: flex;
-                        flex-direction: column;
-                        width: auto;
-                        max-width: 180px;
-                        min-width: 100px;
-                        flex-shrink: 0;
-                        gap: 2px;
-                        padding-right: 2px;
-                        border-right: 1px solid var(--border-color);
-                        max-height: calc(100vh - 160px);
-                        padding-bottom: 24px;
-                        overflow-y: auto;
+                        justify-content: space-between;
+                        align-items: center;
+                        flex-wrap: wrap;
+                        gap: 8px;
                     }
-                    .tabs::-webkit-scrollbar { width: 4px; height: 4px; }
-                    .tabs::-webkit-scrollbar-thumb { background: rgba(127,127,127,0.2); border-radius: 4px; }
-                    .tab {
-                        padding: 6px 8px;
-                        cursor: pointer;
-                        border-radius: 6px;
-                        background: transparent;
-                        color: var(--text-secondary);
-                        font-size: 13px;
-                        font-weight: 500;
-                        transition: var(--transition);
+                    .toolbar-left {
                         display: flex;
                         align-items: center;
-                        border: 1px solid transparent;
+                        flex-wrap: wrap;
+                        gap: 6px;
                     }
-                    .tab:hover {
-                        background: rgba(14, 165, 233, 0.08);
+                    .toolbar-right {
+                        display: flex;
+                        align-items: center;
+                        flex-wrap: wrap;
+                        gap: 6px;
+                    }
+                    .search-input {
+                        padding: 4px 10px;
+                        font-size: 12px;
+                        border-radius: 6px;
+                        border: 1px solid var(--border-color);
+                        background: var(--vscode-input-background);
+                        color: var(--vscode-input-foreground);
+                        outline: none;
+                        width: 170px;
+                    }
+                    .search-input:focus {
+                        border-color: var(--primary-blue);
+                    }
+                    .filter-pills {
+                        display: inline-flex;
+                        background: var(--vscode-sideBar-background);
+                        border: 1px solid var(--border-color);
+                        border-radius: 6px;
+                        padding: 2px;
+                        gap: 2px;
+                    }
+                    .filter-pill {
+                        padding: 3px 9px;
+                        font-size: 11px;
+                        font-weight: 500;
+                        border-radius: 4px;
+                        cursor: pointer;
+                        color: var(--text-secondary);
+                        background: transparent;
+                        border: none;
+                        transition: var(--transition);
+                    }
+                    .filter-pill:hover {
                         color: var(--text-primary);
                     }
-                    .tab.active {
-                        background: rgba(14, 165, 233, 0.12);
+                    .filter-pill.active {
+                        background: rgba(14, 165, 233, 0.16);
                         color: var(--primary-blue);
-                        box-shadow: inset 3px 0 0 var(--primary-blue);
+                        font-weight: 600;
                     }
-                    .tab-name {
+                    .compact-select {
+                        padding: 4px 8px;
+                        font-size: 11px;
+                        border-radius: 6px;
+                        border: 1px solid var(--border-color);
+                        background: var(--vscode-input-background);
+                        color: var(--vscode-input-foreground);
+                        outline: none;
+                    }
+
+                    /* Collapsible Tools & Settings Drawer */
+                    .tools-drawer {
+                        display: none;
+                        flex-direction: column;
+                        gap: 10px;
+                        padding: 10px 12px;
+                        margin-bottom: 10px;
+                        background: var(--bg-card);
+                        border: 1px solid var(--border-color);
+                        border-radius: 10px;
+                    }
+                    .tools-drawer.open {
+                        display: flex;
+                    }
+                    .tools-drawer-row {
+                        display: flex;
+                        justify-content: space-between;
+                        align-items: center;
+                        flex-wrap: wrap;
+                        gap: 8px;
+                    }
+                    .tools-btn-group {
+                        display: flex;
+                        align-items: center;
+                        flex-wrap: wrap;
+                        gap: 6px;
+                    }
+
+                    /* Unified Summary Bar */
+                    .summary-strip {
+                        display: grid;
+                        grid-template-columns: repeat(auto-fit, minmax(175px, 1fr));
+                        gap: 8px;
+                        margin-bottom: 12px;
+                    }
+                    .summary-chip {
+                        display: flex;
+                        align-items: center;
+                        justify-content: space-between;
+                        gap: 8px;
+                        padding: 8px 12px;
+                        background: var(--bg-card);
+                        border: 1px solid var(--border-color);
+                        border-radius: 8px;
+                        min-width: 0;
+                    }
+                    .summary-chip-main {
+                        display: flex;
+                        flex-direction: column;
+                        gap: 2px;
+                        min-width: 0;
+                    }
+                    .summary-chip-label {
+                        font-size: 10px;
+                        font-weight: 600;
+                        text-transform: uppercase;
+                        letter-spacing: 0.4px;
+                        color: var(--text-secondary);
+                    }
+                    .summary-chip-value {
+                        font-size: 13px;
+                        font-weight: 700;
+                        color: var(--text-primary);
                         white-space: nowrap;
                         overflow: hidden;
                         text-overflow: ellipsis;
-                        flex: 1;
+                    }
+                    .summary-chip-sub {
+                        font-size: 10px;
+                        color: var(--text-secondary);
+                        white-space: nowrap;
+                        overflow: hidden;
+                        text-overflow: ellipsis;
                     }
 
-                    /* Account Panel */
-                    .account-panel {
-                        display: none;
+                    /* Unified Multi-Account Card Grid */
+                    #dashboardViewContainer {
+                        display: block;
+                    }
+                    .account-grid {
+                        display: grid;
+                        grid-template-columns: repeat(auto-fill, minmax(305px, 1fr));
+                        gap: 10px;
+                    }
+                    .account-card {
+                        display: flex;
+                        flex-direction: column;
+                        justify-content: space-between;
+                        gap: 10px;
+                        padding: 12px 14px;
+                        border-radius: 10px;
+                        background: var(--bg-card);
                         border: 1px solid var(--border-color);
-                        border-radius: 8px;
-                        padding: 8px;
-                        background: var(--vscode-sideBar-background);
-                        box-shadow: 0 2px 10px rgba(0, 0, 0, 0.1);
-                        animation: fadeIn 0.4s ease;
+                        transition: border-color 0.2s ease, box-shadow 0.2s ease, transform 0.2s ease;
                         position: relative;
+                        min-width: 0;
+                    }
+                    .account-card:hover {
+                        border-color: rgba(14, 165, 233, 0.55);
+                        box-shadow: 0 4px 16px rgba(0, 0, 0, 0.16);
+                    }
+                    .account-card.current-account {
+                        border-color: rgba(74, 222, 128, 0.6);
+                        box-shadow: inset 0 2px 0 #4ade80, 0 2px 12px rgba(74, 222, 128, 0.08);
+                    }
+                    .account-card-head {
+                        display: flex;
+                        justify-content: space-between;
+                        align-items: flex-start;
+                        gap: 8px;
+                        min-width: 0;
+                    }
+                    .account-card-ident {
+                        display: flex;
+                        align-items: flex-start;
+                        gap: 8px;
+                        min-width: 0;
+                        flex: 1;
+                    }
+                    .account-card-ident .status-dot {
+                        margin-top: 5px;
+                        flex-shrink: 0;
+                    }
+                    .account-card-titles {
+                        display: flex;
+                        flex-direction: column;
+                        gap: 2px;
+                        min-width: 0;
+                        flex: 1;
+                    }
+                    .account-card-email {
+                        font-size: 13px;
+                        font-weight: 600;
+                        color: var(--text-primary);
+                        white-space: nowrap;
+                        overflow: hidden;
+                        text-overflow: ellipsis;
+                    }
+                    .account-card-name {
+                        font-size: 11px;
+                        color: var(--text-secondary);
+                        white-space: nowrap;
+                        overflow: hidden;
+                        text-overflow: ellipsis;
+                    }
+                    .account-card-badges {
+                        display: flex;
+                        align-items: center;
+                        gap: 4px;
+                        flex-shrink: 0;
+                    }
+                    .tier-pill {
+                        font-size: 10px;
+                        font-weight: 700;
+                        padding: 2px 7px;
+                        border-radius: 999px;
+                        background: rgba(14, 165, 233, 0.14);
+                        color: #38bdf8;
+                        border: 1px solid rgba(56, 189, 248, 0.3);
+                        letter-spacing: 0.3px;
+                    }
+                    .tier-pill.free {
+                        background: rgba(127, 127, 127, 0.12);
+                        color: var(--text-secondary);
+                        border-color: var(--border-color);
+                    }
+                    .tier-pill.ultra {
+                        background: rgba(168, 85, 247, 0.16);
+                        color: #c084fc;
+                        border-color: rgba(192, 132, 252, 0.35);
+                    }
+                    .active-pill {
+                        font-size: 10px;
+                        font-weight: 700;
+                        padding: 2px 7px;
+                        border-radius: 999px;
+                        background: rgba(74, 222, 128, 0.16);
+                        color: #4ade80;
+                        border: 1px solid rgba(74, 222, 128, 0.4);
+                    }
+
+                    /* Unified 2-Pool Quota Bars (Gemini & Claude) */
+                    .pool-list {
+                        display: flex;
+                        flex-direction: column;
+                        gap: 9px;
+                        padding: 8px 10px;
+                        border-radius: 8px;
+                        background: var(--vscode-editor-background);
+                        border: 1px solid rgba(127, 127, 127, 0.16);
+                    }
+                    .pool-row {
+                        display: flex;
+                        flex-direction: column;
+                        gap: 4px;
+                    }
+                    .pool-row-top {
+                        display: flex;
+                        justify-content: space-between;
+                        align-items: center;
+                        gap: 8px;
+                    }
+                    .pool-label {
+                        display: inline-flex;
+                        align-items: center;
+                        gap: 6px;
+                        font-size: 12px;
+                        font-weight: 600;
+                        color: var(--text-primary);
+                    }
+                    .pool-meta-right {
+                        display: inline-flex;
+                        align-items: center;
+                        gap: 8px;
+                        min-width: 0;
+                    }
+                    .pool-sub {
+                        font-size: 10px;
+                        color: var(--text-secondary);
+                        white-space: nowrap;
+                    }
+                    .pool-pct {
+                        font-family: 'Consolas', 'Courier New', monospace;
+                        font-size: 12px;
+                        font-weight: 700;
+                        min-width: 34px;
+                        text-align: right;
+                    }
+                    .pool-bar-track {
+                        width: 100%;
+                        height: 7px;
+                        border-radius: 999px;
+                        background: rgba(127, 127, 127, 0.18);
                         overflow: hidden;
                     }
-                    .account-panel::before {
-                        content: '';
-                        position: absolute;
-                        top: 0; left: 0; right: 0;
-                        height: 4px;
-                        background: linear-gradient(90deg, var(--primary-blue), var(--primary-teal));
-                        opacity: 0.8;
+                    .pool-bar-fill {
+                        height: 100%;
+                        border-radius: 999px;
+                        transition: width 0.35s ease;
                     }
+                    .pool-empty-state {
+                        display: flex;
+                        align-items: center;
+                        justify-content: space-between;
+                        gap: 8px;
+                        padding: 10px 12px;
+                        border-radius: 8px;
+                        background: var(--vscode-editor-background);
+                        border: 1px dashed var(--border-color);
+                        font-size: 11px;
+                        color: var(--text-secondary);
+                    }
+                    .pool-empty-state.error {
+                        border-color: rgba(248, 113, 113, 0.45);
+                        color: #fca5a5;
+                        background: rgba(248, 113, 113, 0.06);
+                    }
+                    .account-card-foot {
+                        display: flex;
+                        justify-content: space-between;
+                        align-items: center;
+                        gap: 8px;
+                        padding-top: 2px;
+                    }
+                    .account-card-time {
+                        font-size: 11px;
+                        color: var(--text-secondary);
+                        white-space: nowrap;
+                    }
+                    .table-pool-cell {
+                        display: flex;
+                        flex-direction: column;
+                        gap: 3px;
+                        min-width: 135px;
+                        max-width: 175px;
+                    }
+                    .table-pool-top {
+                        display: flex;
+                        align-items: center;
+                        gap: 6px;
+                    }
+                    .table-pool-bar {
+                        flex: 1;
+                        height: 6px;
+                        border-radius: 999px;
+                        background: rgba(127, 127, 127, 0.18);
+                        overflow: hidden;
+                    }
+                    .table-pool-pct {
+                        font-family: 'Consolas', 'Courier New', monospace;
+                        font-size: 11px;
+                        font-weight: 700;
+                        min-width: 32px;
+                        text-align: right;
+                    }
+                    .table-pool-sub {
+                        font-size: 10px;
+                        color: var(--text-secondary);
+                        white-space: nowrap;
+                    }
+                    .account-table tr.current-account td {
+                        background: rgba(74, 222, 128, 0.06);
+                    }
+
                     @keyframes fadeIn {
                         from { opacity: 0; transform: translateY(10px); }
                         to { opacity: 1; transform: translateY(0); }
-                    }
-                    .account-panel.active {
-                        display: block;
-                    }
-                    .panel-header {
-                        display: flex;
-                        justify-content: space-between;
-                        align-items: center;
-                        margin-bottom: 10px;
-                        gap: 2px;
-                        /* flex-wrap: wrap; removed for compactness */
-                    }
-                    .account-info h2 {
-                        margin: 0;
-                        font-size: 18px;
-                        font-weight: 600;
-                    }
-                    .account-info-row {
-                        display: flex;
-                        align-items: center;
-                        gap: 8px;
-                        flex-wrap: wrap;
-                    }
-                    .account-info-meta {
-                        margin-top: 4px;
-                        display: flex;
-                        align-items: center;
-                        gap: 10px;
-                        color: var(--text-secondary);
-                        font-size: 12px;
-                        flex-wrap: wrap;
-                    }
-                    .meta-divider {
-                        opacity: 0.3;
-                        font-size: 10px;
-                    }
-
-                    /* Quota Grid */
-                    .quota-grid {
-                        display: grid;
-                        grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
-                        gap: 2px;
-                        margin-top: 16px;
-                    }
-                    .quota-card {
-                        padding: 8px;
-                        border-radius: 8px;
-                        background: var(--vscode-editor-background);
-                        border: 1px solid var(--border-color);
-                        transition: var(--transition);
-                        position: relative;
-                    }
-                    .quota-card:hover {
-                        border-color: var(--primary-blue);
-                        transform: translateY(-3px);
-                        box-shadow: 0 8px 24px rgba(0, 0, 0, 0.15);
-                    }
-                    .quota-header {
-                        display: flex;
-                        justify-content: space-between;
-                        align-items: center;
-                        margin-bottom: 8px;
-                        font-weight: 600;
-                        font-size: 13px;
-                    }
-                    .model-id {
-                        font-family: 'Consolas', 'Courier New', monospace;
-                        font-size: 12px;
-                        font-weight: 600;
-                        color: var(--text-primary);
-                        overflow: hidden;
-                        text-overflow: ellipsis;
-                        white-space: nowrap;
-                    }
-                    .quota-row {
-                        margin-top: 6px;
-                    }
-                    .quota-row-header {
-                        display: flex;
-                        justify-content: space-between;
-                        align-items: center;
-                        font-size: 11px;
-                        font-weight: 600;
-                        margin-bottom: 3px;
-                    }
-                    .quota-row-label {
-                        display: inline-flex;
-                        align-items: center;
-                        gap: 4px;
-                        opacity: 0.85;
-                    }
-                    .quota-row-value {
-                        font-family: 'Consolas', 'Courier New', monospace;
-                        font-size: 11px;
-                    }
-                    .quota-row-meta {
-                        display: flex;
-                        justify-content: space-between;
-                        font-size: 10px;
-                        color: var(--text-secondary);
-                        margin-top: 2px;
-                    }
-                    .progress-bar {
-                        height: 8px;
-                        background: rgba(127, 127, 127, 0.2);
-                        border-radius: 4px;
-                        overflow: hidden;
-                        margin-bottom: 6px;
-                    }
-                    .progress-bar.mini {
-                        height: 6px;
-                        margin-bottom: 2px;
-                    }
-                    .progress-fill {
-                        height: 100%;
-                        border-radius: 4px;
-                        transition: width 1s ease-out;
-                    }
-                    .quota-meta {
-                        display: flex;
-                        justify-content: space-between;
-                        font-size: 11px;
-                        color: var(--text-secondary);
-                        margin-top: 8px;
-                    }
-                    .quota-meta span:first-child {
-                        opacity: 0.8;
-                    }
-                    .quota-meta span:last-child {
-                        font-weight: 500;
                     }
 
                     /* Buttons */
@@ -843,43 +1004,6 @@ class DashboardProvider {
                         visibility: visible;
                         opacity: 1;
                     }
-                    .tt-bar {
-                        display: inline-block;
-                        width: 10ch;
-                        height: 9px;
-                        vertical-align: middle;
-                        box-sizing: border-box;
-                        border: 1px solid rgba(127, 127, 127, 0.4);
-                        border-radius: 2px;
-                        overflow: hidden;
-                        background-color: rgba(127, 127, 127, 0.12);
-                        background-image: repeating-linear-gradient(
-                            -45deg,
-                            rgba(127, 127, 127, 0.25),
-                            rgba(127, 127, 127, 0.25) 2px,
-                            transparent 2px,
-                            transparent 4px
-                        );
-                    }
-                    .tt-fill {
-                        display: block;
-                        height: 100%;
-                        background: var(--vscode-editor-foreground, currentColor);
-                    }
-                    .tt-grid-3 {
-                        display: grid;
-                        grid-template-columns: auto auto auto;
-                        column-gap: 14px;
-                        row-gap: 2px;
-                        align-items: center;
-                    }
-                    .tt-grid-2 {
-                        display: grid;
-                        grid-template-columns: auto auto;
-                        column-gap: 14px;
-                        row-gap: 2px;
-                        align-items: center;
-                    }
                     button.danger {
                         background: #fee2e2;
                         color: #dc2626 !important;
@@ -922,47 +1046,20 @@ class DashboardProvider {
                         animation: spin 1s linear infinite !important;
                     }
 
-                    .badge {
-                        font-size: 10px;
-                        padding: 2px 8px;
-                        border-radius: 12px;
-                        background: #4ade80;
-                        color: #064e3b;
-                        font-weight: 700;
-                        margin-left: 8px;
-                    }
-
                     /* Responsive Media Queries */
                     @media (max-width: 500px) {
                         .header-top-row {
                             flex-direction: column;
                             align-items: flex-start;
                         }
-                        .header-bottom-row {
-                            flex-direction: column;
-                            align-items: flex-start;
-                            padding: 8px;
-                        }
-                        .header-actions {
-                            width: 100%;
+                        .account-grid {
+                            grid-template-columns: 1fr;
                         }
                     }
 
                     @media (max-width: 350px) {
                         body { padding: 8px; }
-                        .header h1 { font-size: 22px; }
-                        .quota-grid { grid-template-columns: 1fr; }
-                        .panel-header {
-                            flex-direction: column;
-                            align-items: flex-start;
-                        }
-                        .btn-group {
-                            width: 100%;
-                            justify-content: flex-start;
-                        }
-                        .btn-group button {
-                            flex: 1;
-                        }
+                        .header h1 { font-size: 16px; }
                     }
 
                     /* View Toggle */
@@ -1054,59 +1151,6 @@ class DashboardProvider {
                     .status-dot.inactive {
                         background: var(--text-secondary);
                         opacity: 0.3;
-                    }
-
-                    /* Group Quota Stack in List View */
-                    .group-quota-stack {
-                        display: flex;
-                        flex-direction: column;
-                        gap: 3px;
-                        width: 105px;
-                        height: 28px;
-                        justify-content: center;
-                        cursor: default;
-                    }
-                    .group-quota-row {
-                        display: flex;
-                        align-items: center;
-                        gap: 4px;
-                        width: 100%;
-                        height: 11px;
-                    }
-                    .group-quota-label {
-                        font-size: 10px;
-                        opacity: 0.85;
-                        width: 14px;
-                        flex-shrink: 0;
-                        line-height: 1;
-                        display: inline-flex;
-                        align-items: center;
-                        justify-content: center;
-                    }
-                    .group-quota-bars {
-                        display: flex;
-                        align-items: center;
-                        gap: 2px;
-                        flex-grow: 1;
-                        height: 7px;
-                    }
-                    .group-quota-bar {
-                        width: 100%;
-                        height: 100%;
-                        background: rgba(127, 127, 127, 0.15);
-                        border-radius: 3px;
-                        overflow: hidden;
-                        position: relative;
-                    }
-                    .group-quota-fill {
-                        height: 100%;
-                        border-radius: 3px;
-                        transition: width 0.3s ease;
-                    }
-                    .group-quota-bar.no-data {
-                        background: transparent;
-                        border: none;
-                        pointer-events: none;
                     }
 
                     /* Modal Overlays */
@@ -1821,28 +1865,56 @@ class DashboardProvider {
                     <div class="header-top-row">
                         <div class="header-title-section">
                             <h1>Antigravity Relay</h1>
+                            <span class="tier-pill" id="headerAccountCountBadge">${accountsData.length} accounts</span>
+                            <span class="relay-pill ${arPillClass}" id="autoRotateStatusPill" style="cursor:pointer;" onclick="toggleToolsDrawer()" title="Auto-Rotate status (click to open Tools & Settings)">⚡ ${arPillText}</span>
                         </div>
-                        <div class="view-toggle">
-                            <div class="view-toggle-btn active" id="btnViewTab" onclick="switchView('tab')">${(0, i18n_1.t)('accountsTab')}</div>
-                            <div class="view-toggle-btn" id="btnViewList" onclick="switchView('list')">${(0, i18n_1.t)('accountsTab')} (List)</div>
-                            <div class="view-toggle-btn" id="btnViewToken" onclick="switchView('token')">📊 ${(0, i18n_1.t)('tokenStatsTab')}</div>
+                        <div class="header-right-controls">
+                            <div class="view-toggle">
+                                <div class="view-toggle-btn active" id="btnViewDashboard" onclick="switchView('dashboard')">Dashboard</div>
+                                <div class="view-toggle-btn" id="btnViewList" onclick="switchView('list')">Table</div>
+                                <div class="view-toggle-btn" id="btnViewToken" onclick="switchView('token')">📊 ${(0, i18n_1.t)('tokenStatsTab')}</div>
+                            </div>
                         </div>
                     </div>
-                    
-                    <div class="header-bottom-row">
-                        <div class="header-actions">
+
+                    <div class="header-toolbar-row" id="accountsToolbarRow">
+                        <div class="toolbar-left">
+                            <input type="text" id="accountSearchInput" class="search-input" placeholder="🔍 Search email / name..." oninput="onFilterChange()" />
+                            <div class="filter-pills">
+                                <button type="button" class="filter-pill active" id="filterAllBtn" onclick="setAccountFilter('all')">All</button>
+                                <button type="button" class="filter-pill" id="filterReadyBtn" onclick="setAccountFilter('ready')">Available</button>
+                                <button type="button" class="filter-pill" id="filterLowBtn" onclick="setAccountFilter('low')">Low / 0%</button>
+                            </div>
+                            <select id="gridSortSelect" class="compact-select" onchange="onGridSortChange(this.value)">
+                                <option value="default">Sort: Default</option>
+                                <option value="gemini">Sort: Gemini ↓</option>
+                                <option value="claude">Sort: Claude ↓</option>
+                                <option value="lastActive">Sort: Last Active</option>
+                                <option value="email">Sort: Email A-Z</option>
+                            </select>
+                        </div>
+                        <div class="toolbar-right">
+                            <button class="blue" onclick="addAccount()">+ ${(0, i18n_1.t)('addAccount')}</button>
+                            <button class="secondary" onclick="refreshAll()">↻ ${(0, i18n_1.t)('refreshAll')}</button>
+                            <button class="secondary" id="btnToggleTools" onclick="toggleToolsDrawer()">⚙ Tools & Settings</button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Collapsible Tools & Settings Drawer -->
+                <div class="tools-drawer" id="toolsDrawer">
+                    <div class="tools-drawer-row">
+                        <div class="tools-btn-group">
                             <button class="teal" onclick="openGroupManager()">${(0, i18n_1.t)('groupingTab')}</button>
-                            <button class="blue" onclick="addAccount()">${(0, i18n_1.t)('addAccount')}</button>
                             <button class="secondary" onclick="openTokenLoginModal()">🔑 ${(0, i18n_1.t)('tokenLoginBtn')}</button>
                             <button class="secondary" onclick="batchExport()">📦 ${(0, i18n_1.t)('batchExportBtn')}</button>
                             <button class="secondary" onclick="openBatchImportModal()">📥 ${(0, i18n_1.t)('batchImportBtn')}</button>
                             <button class="secondary" onclick="importAccountsFromFolder()">📂 Import Folder...</button>
-                            <button class="secondary" onclick="refreshAll()">${(0, i18n_1.t)('refreshAll')}</button>
                         </div>
-                        <div class="header-actions">
+                        <div class="tools-btn-group">
                             <label style="display:flex;align-items:center;gap:4px;font-size:11px;color:var(--text-secondary);">
                                 ${(0, i18n_1.t)('targetClientsLabel')}:
-                                <select id="targetClientSelect" onchange="updateTargetClient()" style="padding:4px 8px;font-size:12px;border-radius:6px;border:1px solid var(--border-color);background:var(--vscode-input-background);color:var(--vscode-input-foreground);outline:none;">
+                                <select id="targetClientSelect" onchange="updateTargetClient()" class="compact-select">
                                     <option value="all">${(0, i18n_1.t)('targetClientAll')}</option>
                                     <option value="ide">${(0, i18n_1.t)('targetClientIde')}</option>
                                     <option value="app_cli">${(0, i18n_1.t)('targetClientAppCli')}</option>
@@ -1850,7 +1922,7 @@ class DashboardProvider {
                             </label>
                             <label style="display:flex;align-items:center;gap:4px;font-size:11px;color:var(--text-secondary);">
                                 ${(0, i18n_1.t)('refreshIntervalLabel')}:
-                                <select id="refreshIntervalSelect" onchange="updateRefreshInterval()" style="padding:4px 8px;font-size:12px;border-radius:6px;border:1px solid var(--border-color);background:var(--vscode-input-background);color:var(--vscode-input-foreground);outline:none;">
+                                <select id="refreshIntervalSelect" onchange="updateRefreshInterval()" class="compact-select">
                                     <option value="1">1 ${(0, i18n_1.t)('minutes')}</option>
                                     <option value="2">2 ${(0, i18n_1.t)('minutes')}</option>
                                     <option value="5">5 ${(0, i18n_1.t)('minutes')}</option>
@@ -1862,67 +1934,68 @@ class DashboardProvider {
                             </label>
                         </div>
                     </div>
-                </div>
-                
-                <!-- Auto-Rotate Relay Card -->
-                <div class="auto-rotate-card" id="autoRotateCard">
-                    <div class="auto-rotate-status-wrap">
-                        <span class="auto-rotate-title">⚡ Auto-Rotate Relay</span>
-                        <span class="relay-pill ${arPillClass}" id="autoRotateStatusPill">${arPillText}</span>
-                        <span class="auto-rotate-last" id="autoRotateLastSwitch">${arLastSwitchHtml}</span>
+
+                    <!-- Auto-Rotate Relay Card (inside Settings drawer) -->
+                    <div class="auto-rotate-card" id="autoRotateCard" style="margin-bottom:0;">
+                        <div class="auto-rotate-status-wrap">
+                            <span class="auto-rotate-title">⚡ Auto-Rotate Relay</span>
+                            <span class="auto-rotate-last" id="autoRotateLastSwitch">${arLastSwitchHtml}</span>
+                        </div>
+                        <div class="auto-rotate-controls">
+                            <label class="relay-control">
+                                <input type="checkbox" id="autoRotateQuotaInput" ${arStatus.enabled ? 'checked' : ''} onchange="saveAutoRotateConfig()">
+                                <span>Active</span>
+                            </label>
+                            <label class="relay-control">
+                                <span>Threshold</span>
+                                <input type="number" id="autoRotateThresholdInput" class="relay-num-input" min="0" max="50" value="${arStatus.threshold}">
+                                <span>%</span>
+                            </label>
+                            <label class="relay-control">
+                                <span>Group</span>
+                                <select id="autoRotateGroupSelect" class="relay-select">
+                                    <option value="auto"${arStatus.group === 'auto' ? ' selected' : ''}>auto</option>
+                                    <option value="claude"${arStatus.group === 'claude' ? ' selected' : ''}>claude</option>
+                                    <option value="gemini"${arStatus.group === 'gemini' ? ' selected' : ''}>gemini</option>
+                                </select>
+                            </label>
+                            <label class="relay-control">
+                                <span>Poll</span>
+                                <input type="number" id="autoRotatePollSecondsInput" class="relay-num-input" min="15" max="300" value="${arStatus.pollSeconds}">
+                                <span>s</span>
+                            </label>
+                            <label class="relay-control">
+                                <span>Max/hr (0=∞)</span>
+                                <input type="number" id="maxAutoRotatesPerHourInput" class="relay-num-input" min="0" max="30" value="${arHourlyCap}">
+                            </label>
+                            <button class="blue" style="padding: 4px 10px; font-size: 11px;" onclick="saveAutoRotateConfig()">Save</button>
+                        </div>
                     </div>
-                    <div class="auto-rotate-controls">
-                        <label class="relay-control">
-                            <input type="checkbox" id="autoRotateQuotaInput" ${arStatus.enabled ? 'checked' : ''} onchange="saveAutoRotateConfig()">
-                            <span>Active</span>
-                        </label>
-                        <label class="relay-control">
-                            <span>Threshold</span>
-                            <input type="number" id="autoRotateThresholdInput" class="relay-num-input" min="0" max="50" value="${arStatus.threshold}">
-                            <span>%</span>
-                        </label>
-                        <label class="relay-control">
-                            <span>Group</span>
-                            <select id="autoRotateGroupSelect" class="relay-select">
-                                <option value="auto"${arStatus.group === 'auto' ? ' selected' : ''}>auto</option>
-                                <option value="claude"${arStatus.group === 'claude' ? ' selected' : ''}>claude</option>
-                                <option value="gemini"${arStatus.group === 'gemini' ? ' selected' : ''}>gemini</option>
-                            </select>
-                        </label>
-                        <label class="relay-control">
-                            <span>Poll</span>
-                            <input type="number" id="autoRotatePollSecondsInput" class="relay-num-input" min="15" max="300" value="${arStatus.pollSeconds}">
-                            <span>s</span>
-                        </label>
-                        <label class="relay-control">
-                            <span>Max/hr (0=∞)</span>
-                            <input type="number" id="maxAutoRotatesPerHourInput" class="relay-num-input" min="0" max="30" value="${arHourlyCap}">
-                        </label>
-                        <button class="blue" style="padding: 4px 10px; font-size: 11px;" onclick="saveAutoRotateConfig()">Save</button>
-                    </div>
                 </div>
+
+                <!-- Summary Strip (shared across Dashboard & Table views) -->
+                <div class="summary-strip" id="summaryStrip"></div>
 
                 <!-- Global Tooltip Element -->
                 <div id="custom-global-tooltip"></div>
 
-                <!-- Card View Container -->
-                <div id="tabViewContainer">
-                    <div class="tabs" id="tabContainer"></div>
-                    <div id="panelContainer"></div>
+                <!-- Unified Multi-Account Dashboard Grid -->
+                <div id="dashboardViewContainer">
+                    <div class="account-grid" id="accountGridContainer"></div>
                 </div>
 
-                <!-- List View Container -->
+                <!-- Table View Container -->
                 <div id="listViewContainer" class="list-view">
                     <table class="account-table">
                         <thead>
                             <tr>
                                 <th id="listCounterHeader" style="width: 32px; white-space: nowrap;">#</th>
-                                <th class="sortable" onclick="setListSort('email')">${(0, i18n_1.t)('accountEmailHeader')} <span class="sort-icon" id="sort-icon-email"></span></th>
-                                <th class="sortable" onclick="setListSort('name')">${(0, i18n_1.t)('accountNameHeader')} <span class="sort-icon" id="sort-icon-name"></span></th>
+                                <th class="sortable" onclick="setListSort('email')">Account <span class="sort-icon" id="sort-icon-email"></span></th>
                                 <th class="sortable" onclick="setListSort('tier')">${(0, i18n_1.t)('accountTierHeader')} <span class="sort-icon" id="sort-icon-tier"></span></th>
-                                <th class="sortable" onclick="setListSort('quota')" title="Compare first group quota first, then second group...">${(0, i18n_1.t)('groupQuotaHeader')} <span class="sort-icon" id="sort-icon-quota"></span></th>
+                                <th class="sortable" onclick="setListSort('gemini')">Gemini <span class="sort-icon" id="sort-icon-gemini"></span></th>
+                                <th class="sortable" onclick="setListSort('claude')">Claude <span class="sort-icon" id="sort-icon-claude"></span></th>
                                 <th class="sortable" onclick="setListSort('lastActive')">${(0, i18n_1.t)('lastActiveHeader')} <span class="sort-icon" id="sort-icon-lastActive"></span></th>
-                                <th style="text-align: right; width: 140px;">${(0, i18n_1.t)('actionsHeader')}</th>
+                                <th style="text-align: right; width: 130px;">${(0, i18n_1.t)('actionsHeader')}</th>
                             </tr>
                         </thead>
                         <tbody id="accountTableBody">
@@ -2185,11 +2258,16 @@ class DashboardProvider {
                     const state = vscode.getState() || {};
                     const translations = ${translationsJson};
                     let initialUiState = ${uiStateJson};
-                    let currentView = state.currentView || initialUiState.currentView || 'tab';
+                    const rawSavedView = state.currentView || initialUiState.currentView || 'dashboard';
+                    let currentView = (rawSavedView === 'list' || rawSavedView === 'token') ? rawSavedView : 'dashboard';
                     let accounts = ${accountsJson};
                     let groupsConfig = ${groupsJson};
                     let initialTargetClient = "${targetClientConfig}";
                     let autoRotateStatus = ${autoRotateJson};
+                    let accountFilter = state.accountFilter || 'all';
+                    let accountSearch = '';
+                    let gridSortKey = state.gridSortKey || 'default';
+                    let toolsDrawerOpen = false;
 
                     function msg(key, ...args) {
                         let text = translations[key] || key;
@@ -2199,71 +2277,51 @@ class DashboardProvider {
                         return text;
                     }
 
-                    function getVisualWidth(str) {
-                        if (!str) return 0;
-                        let width = 0;
-                        for (const char of str) {
-                            const code = char.charCodeAt(0);
-                            if ((code >= 0x4E00 && code <= 0x9FFF) || (code >= 0xFF00 && code <= 0xFFEF)) {
-                                width += 2;
-                            } else if (char.length > 1) {
-                                width += 2;
-                            } else {
-                                width += 1;
-                            }
-                        }
-                        return width;
-                    }
-
-                    // Prefer activeAccountId from state to prevent jumping after refresh
-                    let activeAccountId = state.activeAccountId;
-                    // Verify ID is still valid (in case the account was deleted)
-                    if (!activeAccountId || !accounts.find(a => a.id === activeAccountId)) {
-                        activeAccountId = accounts.find(a => a.isCurrent)?.id || accounts[0]?.id;
-                    }
-
-                    let activeDropdownId = null;
                     let listSortKey = state.listSortKey || initialUiState.listSortKey || 'default';
                     let listSortOrder = state.listSortOrder || initialUiState.listSortOrder || 'asc';
-                    
+
+                    function toggleToolsDrawer() {
+                        toolsDrawerOpen = !toolsDrawerOpen;
+                        const drawer = document.getElementById('toolsDrawer');
+                        const btn = document.getElementById('btnToggleTools');
+                        if (drawer) drawer.classList.toggle('open', toolsDrawerOpen);
+                        if (btn) btn.classList.toggle('blue', toolsDrawerOpen);
+                    }
+
+                    function setAccountFilter(filter) {
+                        accountFilter = filter || 'all';
+                        ['all', 'ready', 'low'].forEach(f => {
+                            const el = document.getElementById('filter' + f.charAt(0).toUpperCase() + f.slice(1) + 'Btn');
+                            if (el) el.classList.toggle('active', f === accountFilter);
+                        });
+                        vscode.setState({ ...vscode.getState(), accountFilter });
+                        render();
+                        if (currentView === 'list') renderListView();
+                    }
+
+                    function onFilterChange() {
+                        const input = document.getElementById('accountSearchInput');
+                        accountSearch = input ? input.value.trim().toLowerCase() : '';
+                        render();
+                        if (currentView === 'list') renderListView();
+                    }
+
+                    function onGridSortChange(val) {
+                        gridSortKey = val || 'default';
+                        vscode.setState({ ...vscode.getState(), gridSortKey });
+                        render();
+                    }
+
                     function setListSort(key) {
                         if (listSortKey === key) {
                             listSortOrder = listSortOrder === 'asc' ? 'desc' : 'asc';
                         } else {
                             listSortKey = key;
-                            listSortOrder = 'asc';
+                            listSortOrder = (key === 'gemini' || key === 'claude' || key === 'lastActive') ? 'desc' : 'asc';
                         }
-                        vscode.setState({ ...state, listSortKey, listSortOrder, currentView });
+                        vscode.setState({ ...vscode.getState(), listSortKey, listSortOrder, currentView });
                         vscode.postMessage({ command: 'updateUiState', state: { currentView, listSortKey, listSortOrder } });
                         renderListView();
-                    }
-
-                    // Get all available models
-                    function getAllModels() {
-                        const models = [];
-                        accounts.forEach(acc => {
-                            if (acc.quota && acc.quota.models) {
-                                acc.quota.models.forEach(m => {
-                                    if (!models.find(x => x.name === m.name)) {
-                                        models.push({
-                                            name: m.name,
-                                            resetTime: m.reset_time || '',
-                                            percentage: m.percentage
-                                        });
-                                    }
-                                });
-                            }
-                        });
-                        return models;
-                    }
-
-                    // Get set of grouped models
-                    function getGroupedModels() {
-                        const grouped = new Set();
-                        groupsConfig.groups.forEach(g => {
-                            g.models.forEach(m => grouped.add(m));
-                        });
-                        return grouped;
                     }
 
                     // Update refresh interval
@@ -2297,7 +2355,7 @@ class DashboardProvider {
                         const rawMaxHr = maxHrEl && maxHrEl.value !== '' ? Number(maxHrEl.value) : 6;
                         const maxPerHour = Math.max(0, Math.min(30, Number.isFinite(rawMaxHr) ? Math.round(rawMaxHr) : 6));
                         const group = groupEl ? groupEl.value : 'auto';
-                        const enabled = quotaEl ? Boolean(quotaEl.checked) : true;
+                        const enabled = quotaEl ? Boolean(quotaEl.checked) : false;
                         if (thresholdEl) thresholdEl.value = String(threshold);
                         if (pollEl) pollEl.value = String(pollSeconds);
                         if (maxHrEl) maxHrEl.value = String(maxPerHour);
@@ -2321,19 +2379,19 @@ class DashboardProvider {
                         const pill = document.getElementById('autoRotateStatusPill');
                         if (pill) {
                             let cls = 'disabled';
-                            let txt = 'Disabled';
+                            let txt = '⚡ Off';
                             if (status.inProgress) {
                                 cls = 'switching';
-                                txt = 'Switching...';
+                                txt = '⚡ Switching...';
                             } else if (status.hourlyCapReached) {
                                 cls = 'waiting';
-                                txt = '⏸️ Hourly limit (' + hourlyCount + '/' + hourlyCap + '/hr)';
+                                txt = '⏸️ Limit (' + hourlyCount + '/' + hourlyCap + '/hr)';
                             } else if (status.pending) {
                                 cls = 'waiting';
-                                txt = '⏳ Waiting for task (' + (status.reasonLabel || 'active task') + ')';
+                                txt = '⏳ Waiting (' + (status.reasonLabel || 'task') + ')';
                             } else if (status.enabled) {
                                 cls = 'active';
-                                txt = hourlyCap > 0 ? ('Active · ' + hourlyCount + '/' + hourlyCap + '/hr') : 'Active';
+                                txt = hourlyCap > 0 ? ('⚡ Auto · ' + hourlyCount + '/' + hourlyCap + '/hr') : '⚡ Auto';
                             }
                             pill.className = 'relay-pill ' + cls;
                             pill.textContent = txt;
@@ -2397,9 +2455,9 @@ class DashboardProvider {
                     renderAutoRotateStatus(autoRotateStatus);
 
                     function switchView(view) {
-                        currentView = view;
-                        vscode.setState({ ...state, currentView: view, listSortKey, listSortOrder });
-                        vscode.postMessage({ command: 'updateUiState', state: { currentView, listSortKey, listSortOrder } });
+                        currentView = (view === 'list' || view === 'token') ? view : 'dashboard';
+                        vscode.setState({ ...vscode.getState(), currentView: currentView, listSortKey, listSortOrder });
+                        vscode.postMessage({ command: 'updateUiState', state: { currentView: currentView, listSortKey, listSortOrder } });
                         updateViewUI();
                     }
 
@@ -2525,70 +2583,6 @@ class DashboardProvider {
                         }
 
                         return compacted;
-                    }
-
-                    function renderModelsGrid(models) {
-                        const displayModels = compactModelsForDisplay(models);
-                        if (!displayModels || displayModels.length === 0) return '';
-                        return '<div class="quota-grid">' + displayModels.map(m => {
-                            // Weekly quota (supported by all accounts and models)
-                            let weeklyPct = m.weekly_percentage !== undefined ? m.weekly_percentage : m.percentage;
-                            let colorWeekly = '#4ade80';
-                            if (weeklyPct <= 20) colorWeekly = '#f87171';
-                            else if (weeklyPct <= 50) colorWeekly = '#fbbf24';
-                            let fillWeekly = Math.max(0, Math.min(100, weeklyPct));
-                            let resetWeeklyText = m.weekly_reset_time || (!m.has_5h ? m.reset_time : '') || '-';
-
-                            // 5H quota (only rendered when 5H quota is available; omit placeholder when absent)
-                            let row5hHtml = '';
-                            if (m.has_5h) {
-                                let color5h = '#4ade80';
-                                if (m.percentage <= 20) color5h = '#f87171';
-                                else if (m.percentage <= 50) color5h = '#fbbf24';
-                                let fill5h = Math.max(0, Math.min(100, m.percentage));
-
-                                const rawReset5h = m.reset_time_raw || m.reset_time;
-                                const isOverdue5h = rawReset5h && !isNaN(new Date(rawReset5h).getTime()) && (new Date(rawReset5h).getTime() <= Date.now());
-                                const overdueTitle5h = isOverdue5h ? ' title="Reset time reached, refresh recommended"' : '';
-                                const reset5hText = isOverdue5h ? ((m.reset_time || '-') + ' ⚡') : (m.reset_time || '-');
-
-                                row5hHtml = '<div class="quota-row">' +
-                                    '<div class="quota-row-header">' +
-                                        '<span class="quota-row-label">⚡ 5H</span>' +
-                                        '<span class="quota-row-value" style="color:' + color5h + '">' + m.percentage + '%</span>' +
-                                    '</div>' +
-                                    '<div class="progress-bar mini">' +
-                                        '<div class="progress-fill" style="width:' + fill5h + '%; background:' + color5h + '; box-shadow:0 0 8px ' + color5h + '44"></div>' +
-                                    '</div>' +
-                                    '<div class="quota-row-meta">' +
-                                        '<span>' + msg('reset') + '</span>' +
-                                        '<span' + overdueTitle5h + '>' + reset5hText + '</span>' +
-                                    '</div>' +
-                                '</div>';
-                            }
-
-                            const weeklyRowStyle = m.has_5h ? ' style="margin-top:8px; padding-top:6px; border-top:1px dashed var(--border-color);"' : '';
-
-                            return '<div class="quota-card">' +
-                                '<div class="quota-header">' +
-                                    '<span class="model-id" title="' + escapeHtml(m.name) + '">' + escapeHtml(m.name) + '</span>' +
-                                '</div>' +
-                                row5hHtml +
-                                '<div class="quota-row"' + weeklyRowStyle + '>' +
-                                    '<div class="quota-row-header">' +
-                                        '<span class="quota-row-label">📅 ' + msg('quotaWindowWeeklyShort') + '</span>' +
-                                        '<span class="quota-row-value" style="color:' + colorWeekly + '">' + weeklyPct + '%</span>' +
-                                    '</div>' +
-                                    '<div class="progress-bar mini">' +
-                                        '<div class="progress-fill" style="width:' + fillWeekly + '%; background:' + colorWeekly + '; box-shadow:0 0 8px ' + colorWeekly + '44"></div>' +
-                                    '</div>' +
-                                    '<div class="quota-row-meta">' +
-                                        '<span>' + msg('reset') + '</span>' +
-                                        '<span>' + resetWeeklyText + '</span>' +
-                                    '</div>' +
-                                '</div>' +
-                            '</div>';
-                        }).join('') + '</div>';
                     }
 
                     let tokenStatsData = null;
@@ -3108,34 +3102,44 @@ class DashboardProvider {
                     }
 
                     function updateViewUI() {
-                        const tabContainer = document.getElementById('tabViewContainer');
+                        const dashContainer = document.getElementById('dashboardViewContainer');
                         const listContainer = document.getElementById('listViewContainer');
                         const tokenContainer = document.getElementById('tokenViewContainer');
-                        const btnTab = document.getElementById('btnViewTab');
+                        const toolbarRow = document.getElementById('accountsToolbarRow');
+                        const summaryStrip = document.getElementById('summaryStrip');
+                        const btnDash = document.getElementById('btnViewDashboard');
                         const btnList = document.getElementById('btnViewList');
                         const btnToken = document.getElementById('btnViewToken');
 
-                        if (currentView === 'tab') {
-                            tabContainer.style.display = 'flex';
-                            listContainer.classList.remove('active');
+                        if (currentView === 'dashboard') {
+                            if (dashContainer) dashContainer.style.display = 'block';
+                            if (listContainer) listContainer.classList.remove('active');
                             if (tokenContainer) tokenContainer.style.display = 'none';
-                            btnTab.classList.add('active');
-                            btnList.classList.remove('active');
+                            if (toolbarRow) toolbarRow.style.display = 'flex';
+                            if (summaryStrip) summaryStrip.style.display = 'grid';
+                            if (btnDash) btnDash.classList.add('active');
+                            if (btnList) btnList.classList.remove('active');
                             if (btnToken) btnToken.classList.remove('active');
                         } else if (currentView === 'list') {
-                            tabContainer.style.display = 'none';
-                            listContainer.classList.add('active');
+                            if (dashContainer) dashContainer.style.display = 'none';
+                            if (listContainer) listContainer.classList.add('active');
                             if (tokenContainer) tokenContainer.style.display = 'none';
-                            btnTab.classList.remove('active');
-                            btnList.classList.add('active');
+                            if (toolbarRow) toolbarRow.style.display = 'flex';
+                            if (summaryStrip) summaryStrip.style.display = 'grid';
+                            if (btnDash) btnDash.classList.remove('active');
+                            if (btnList) btnList.classList.add('active');
                             if (btnToken) btnToken.classList.remove('active');
                             renderListView();
                         } else if (currentView === 'token') {
-                            tabContainer.style.display = 'none';
-                            listContainer.classList.remove('active');
+                            if (dashContainer) dashContainer.style.display = 'none';
+                            if (listContainer) listContainer.classList.remove('active');
                             if (tokenContainer) tokenContainer.style.display = 'flex';
-                            btnTab.classList.remove('active');
-                            btnList.classList.remove('active');
+                            if (toolbarRow) toolbarRow.style.display = 'none';
+                            if (summaryStrip) summaryStrip.style.display = 'none';
+                            const drawer = document.getElementById('toolsDrawer');
+                            if (drawer) drawer.classList.remove('open');
+                            if (btnDash) btnDash.classList.remove('active');
+                            if (btnList) btnList.classList.remove('active');
                             if (btnToken) btnToken.classList.add('active');
                             if (!tokenStatsLoaded) {
                                 fetchTokenStats();
@@ -3155,7 +3159,7 @@ class DashboardProvider {
                         const content = element.getAttribute('data-tooltip');
                         if (!content) return;
                         const tooltip = document.getElementById('custom-global-tooltip');
-                        tooltip.innerHTML = content.replace(/\\n/g, '<br>');
+                        tooltip.innerHTML = content.split(String.fromCharCode(92) + 'n').join('<br>').split(String.fromCharCode(10)).join('<br>');
                         tooltip.classList.add('visible');
                         moveCustomTooltip(e);
                     }
@@ -3184,69 +3188,382 @@ class DashboardProvider {
                         tooltip.style.top = y + 'px';
                     }
 
-                    function getGroupQuotas(acc) {
-                        if (!acc.quota || acc.quota.is_error || !acc.quota.models) return [];
-                        const groups = (groupsConfig && groupsConfig.groups) ? groupsConfig.groups : [];
-                        if (groups.length === 0) {
-                            return acc.quota.models.map(m => m.has_5h ? Math.min(m.percentage, m.weekly_percentage !== undefined ? m.weekly_percentage : 100) : (m.weekly_percentage !== undefined ? m.weekly_percentage : m.percentage));
+                    function getQuotaColor(pct) {
+                        if (pct > 50) return '#4ade80';
+                        if (pct > 20) return '#fbbf24';
+                        return '#f87171';
+                    }
+
+                    function formatTierBadge(tier) {
+                        if (!tier) return { text: 'FREE', cls: 'free' };
+                        const low = String(tier).toLowerCase();
+                        if (low.includes('ultra')) return { text: 'ULTRA', cls: 'ultra' };
+                        if (low.includes('pro') || low.includes('plus')) return { text: 'PRO', cls: '' };
+                        if (low.includes('free') || low.includes('standard')) return { text: 'FREE', cls: 'free' };
+                        return { text: String(tier).toUpperCase().slice(0, 12), cls: '' };
+                    }
+
+                    function formatShortCountdown(rawTime) {
+                        if (!rawTime) return { text: '-', overdue: false };
+                        const d = new Date(rawTime);
+                        if (isNaN(d.getTime())) return { text: String(rawTime), overdue: false };
+                        const diff = d.getTime() - Date.now();
+                        if (diff <= 0) return { text: msg('reset'), overdue: true };
+                        const h = Math.floor(diff / 3600000);
+                        const m = Math.floor((diff % 3600000) / 60000);
+                        if (h >= 24) {
+                            const days = Math.floor(h / 24);
+                            return { text: days + 'd' + (h % 24) + 'h', overdue: false };
                         }
-                        
-                        return groups.map(group => {
-                            if (acc.quota.quota_groups && acc.quota.quota_groups.length > 0) {
-                                const qg = acc.quota.quota_groups.find(item => {
+                        return { text: h + 'h' + String(m).padStart(2, '0') + 'm', overdue: false };
+                    }
+
+                    function extractPoolFromQuota(acc, poolType) {
+                        if (!acc || !acc.quota || acc.quota.is_error || acc.quota.is_forbidden) return null;
+                        const isGemini = poolType === 'gemini';
+                        let pct5h = null;
+                        let reset5hRaw = '';
+                        let pctWeekly = null;
+                        let resetWeeklyRaw = '';
+
+                        const qGroups = Array.isArray(acc.quota.quota_groups) ? acc.quota.quota_groups : [];
+                        if (qGroups.length > 0) {
+                            let qg = null;
+                            if (isGemini) {
+                                qg = qGroups.find(item => {
+                                    const dn = (item.displayName || '').toLowerCase().trim();
+                                    return dn === 'gemini models' || dn === 'gemini';
+                                }) || qGroups.find(item => (item.displayName || '').toLowerCase().includes('gemini'));
+                            } else {
+                                qg = qGroups.find(item => {
                                     const dn = (item.displayName || '').toLowerCase();
-                                    const on = (group.officialName || '').toLowerCase();
-                                    const gid = (group.id || '').toLowerCase();
-                                    if (dn === on) return true;
-                                    if (gid.includes('claude') || gid.includes('3p')) return dn.includes('claude') || dn.includes('gpt') || dn.includes('3p');
-                                    if (gid === 'gemini_models' || gid === 'gemini') return dn === 'gemini models' || dn === 'gemini';
-                                    const spToken = gid.replace(/gemini_?/g, '').replace(/_models?/g, '').replace(/[^a-z0-9]+/g, '');
-                                    if (spToken && dn.includes(spToken)) return true;
-                                    return false;
+                                    return dn.includes('claude') || dn.includes('gpt') || dn.includes('3p');
                                 });
-                                if (qg && qg.buckets && qg.buckets.length > 0) {
-                                    const validBuckets = qg.buckets.filter(bk => {
-                                        const w = (bk.window || '').toLowerCase();
-                                        const bid = (bk.bucketId || '').toLowerCase();
-                                        const is5h = w.includes('5h') || bid.includes('5h') || w.includes('hour') || bid.includes('hour');
-                                        return !is5h || Boolean((bk.resetTimeRaw || bk.resetTime || '').trim());
-                                    });
-                                    if (validBuckets.length > 0) {
-                                        return Math.min(...validBuckets.map(b => b.percentage));
-                                    }
+                            }
+                            if (qg && Array.isArray(qg.buckets)) {
+                                const b5h = qg.buckets.find(bk => {
+                                    const w = (bk.window || '').toLowerCase();
+                                    const bid = (bk.bucketId || '').toLowerCase();
+                                    const is5h = w.includes('5h') || bid.includes('5h') || w.includes('hour') || bid.includes('hour');
+                                    return is5h && Boolean((bk.resetTimeRaw || bk.resetTime || '').trim());
+                                });
+                                const bW = qg.buckets.find(bk => {
+                                    const w = (bk.window || '').toLowerCase();
+                                    const bid = (bk.bucketId || '').toLowerCase();
+                                    return w.includes('week') || bid.includes('week');
+                                });
+                                if (b5h && typeof b5h.percentage === 'number') {
+                                    pct5h = b5h.percentage;
+                                    reset5hRaw = b5h.resetTimeRaw || b5h.resetTime || '';
+                                }
+                                if (bW && typeof bW.percentage === 'number') {
+                                    pctWeekly = bW.percentage;
+                                    resetWeeklyRaw = bW.resetTimeRaw || bW.resetTime || '';
                                 }
                             }
-                            const gid = (group.id || '').toLowerCase();
-                            const on = (group.officialName || '').toLowerCase();
-                            const isClaude = gid.includes('claude') || gid.includes('3p') || on.includes('claude');
-                            const isGeminiBase = (gid === 'gemini_models' || gid === 'gemini' || on === 'gemini models' || on === 'gemini');
-                            const spToken = gid.replace(/gemini_?/g, '').replace(/_models?/g, '').replace(/[^a-z0-9]+/g, '');
-                            const matchedModels = acc.quota.models.filter(m => {
-                                const n = m.name.toLowerCase();
-                                if (isClaude) return n.includes('claude') || n.includes('gpt');
-                                if (spToken && !isGeminiBase) return n.includes(spToken);
-                                if (isGeminiBase) return n.includes('gemini');
-                                return false;
-                            });
-                            if (matchedModels.length > 0) {
-                                return Math.min(...matchedModels.map(m => m.has_5h ? Math.min(m.percentage, m.weekly_percentage !== undefined ? m.weekly_percentage : 100) : (m.weekly_percentage !== undefined ? m.weekly_percentage : m.percentage)));
-                            }
-                            return -1;
+                        }
+
+                        const rawModels = Array.isArray(acc.quota.models) ? compactModelsForDisplay(acc.quota.models) : [];
+                        const matchedModels = rawModels.filter(m => {
+                            const id = String(m.name || m.model_id || '').toLowerCase();
+                            if (isGemini) return id.includes('gemini');
+                            return id.includes('claude') || id.includes('gpt') || id.includes('3p');
                         });
+
+                        if (pct5h === null && pctWeekly === null && matchedModels.length > 0) {
+                            const m5 = matchedModels.filter(m => m.has_5h && typeof m.percentage === 'number');
+                            if (m5.length > 0) {
+                                let minM5 = m5[0];
+                                m5.forEach(m => { if (m.percentage < minM5.percentage) minM5 = m; });
+                                pct5h = minM5.percentage;
+                                reset5hRaw = minM5.reset_time_raw || minM5.reset_time || '';
+                            }
+                            let minMW = matchedModels[0];
+                            matchedModels.forEach(m => {
+                                const curW = m.weekly_percentage !== undefined ? m.weekly_percentage : m.percentage;
+                                const bestW = minMW.weekly_percentage !== undefined ? minMW.weekly_percentage : minMW.percentage;
+                                if (curW < bestW) minMW = m;
+                            });
+                            const wkVal = minMW.weekly_percentage !== undefined ? minMW.weekly_percentage : minMW.percentage;
+                            if (typeof wkVal === 'number') {
+                                pctWeekly = wkVal;
+                                resetWeeklyRaw = minMW.weekly_reset_time_raw || minMW.weekly_reset_time || (!minMW.has_5h ? (minMW.reset_time_raw || minMW.reset_time || '') : '');
+                            }
+                        }
+
+                        if (pct5h === null && pctWeekly === null) return null;
+
+                        const eff = (pct5h !== null && pctWeekly !== null)
+                            ? Math.min(pct5h, pctWeekly)
+                            : (pct5h !== null ? pct5h : pctWeekly);
+                        const pct = Math.max(0, Math.min(100, Math.round(eff)));
+
+                        const limitBy5h = pct5h !== null && (pctWeekly === null || pct5h <= pctWeekly);
+                        const limitResetRaw = limitBy5h ? (reset5hRaw || resetWeeklyRaw) : (resetWeeklyRaw || reset5hRaw);
+                        const resetInfo = formatShortCountdown(limitResetRaw);
+
+                        let subText = '';
+                        if (pct5h !== null && pctWeekly !== null) {
+                            subText = '5H ' + Math.round(pct5h) + '% · Wk ' + Math.round(pctWeekly) + '%';
+                        } else if (pctWeekly !== null) {
+                            subText = 'Wk ' + Math.round(pctWeekly) + '%';
+                        } else {
+                            subText = '5H ' + Math.round(pct5h) + '%';
+                        }
+                        if (resetInfo.text && resetInfo.text !== '-') {
+                            subText += ' · ↻ ' + resetInfo.text;
+                        }
+
+                        let tooltip = '';
+                        if (matchedModels.length > 0) {
+                            const rows = matchedModels.map(m => {
+                                const wP = m.weekly_percentage !== undefined ? m.weekly_percentage : m.percentage;
+                                const eP = m.has_5h ? Math.min(m.percentage, wP) : wP;
+                                const dot = eP > 50 ? '🟢' : (eP > 20 ? '🟡' : '🔴');
+                                const rW = formatShortCountdown(m.weekly_reset_time_raw || m.weekly_reset_time || (!m.has_5h ? m.reset_time_raw : ''));
+                                let line = dot + ' ' + escapeHtml(m.name) + ': ';
+                                if (m.has_5h) {
+                                    const r5 = formatShortCountdown(m.reset_time_raw || m.reset_time);
+                                    line += '5H ' + Math.round(m.percentage) + '% (' + r5.text + ') · ';
+                                }
+                                line += 'Wk ' + Math.round(wP) + '% (' + rW.text + ')';
+                                return line;
+                            });
+                            tooltip = rows.join(String.fromCharCode(10));
+                        } else {
+                            tooltip = (isGemini ? 'Gemini' : 'Claude') + ': ' + pct + '% (' + subText + ')';
+                        }
+
+                        return {
+                            pct: pct,
+                            pct5h: pct5h !== null ? Math.round(pct5h) : null,
+                            pctWeekly: pctWeekly !== null ? Math.round(pctWeekly) : null,
+                            resetText: resetInfo.text,
+                            isOverdue: resetInfo.overdue,
+                            subText: subText,
+                            tooltip: tooltip,
+                            color: getQuotaColor(pct)
+                        };
+                    }
+
+                    function getUnifiedQuotas(acc) {
+                        if (!acc || !acc.quota) {
+                            return {
+                                state: (acc && acc.isCurrent) ? 'loading' : 'pending',
+                                gemini: null,
+                                claude: null,
+                                errorMessage: '',
+                                errorStatus: 0
+                            };
+                        }
+                        if (acc.quota.is_forbidden) {
+                            return { state: 'forbidden', gemini: null, claude: null, errorMessage: 'HTTP 403 Forbidden', errorStatus: 403 };
+                        }
+                        if (acc.quota.is_error) {
+                            return {
+                                state: 'error',
+                                gemini: null,
+                                claude: null,
+                                errorMessage: acc.quota.error_message || 'Unknown error',
+                                errorStatus: acc.quota.error_status || 0
+                            };
+                        }
+                        return {
+                            state: 'ready',
+                            gemini: extractPoolFromQuota(acc, 'gemini'),
+                            claude: extractPoolFromQuota(acc, 'claude'),
+                            errorMessage: '',
+                            errorStatus: 0
+                        };
+                    }
+
+                    function passesAccountFilter(acc, qInfo) {
+                        if (accountSearch) {
+                            const hay = ((acc.email || '') + ' ' + (acc.name || '')).toLowerCase();
+                            if (!hay.includes(accountSearch)) return false;
+                        }
+                        if (accountFilter === 'all') return true;
+                        const gPct = qInfo.gemini ? qInfo.gemini.pct : -1;
+                        const cPct = qInfo.claude ? qInfo.claude.pct : -1;
+                        const maxPct = Math.max(gPct, cPct);
+                        if (accountFilter === 'ready') {
+                            return qInfo.state === 'ready' && maxPct > 5;
+                        }
+                        if (accountFilter === 'low') {
+                            return qInfo.state === 'forbidden' || qInfo.state === 'error' || (qInfo.state === 'ready' && maxPct <= 20);
+                        }
+                        return true;
+                    }
+
+                    function sortAccountList(list, sortKey, sortOrder) {
+                        const out = [...list];
+                        if (!sortKey || sortKey === 'default') return out;
+                        const dir = sortOrder === 'asc' ? 1 : -1;
+                        out.sort((a, b) => {
+                            if (sortKey === 'email') {
+                                return a.email.toLowerCase().localeCompare(b.email.toLowerCase()) * dir;
+                            }
+                            if (sortKey === 'tier') {
+                                const tA = (a.quota && a.quota.tier) ? String(a.quota.tier) : '';
+                                const tB = (b.quota && b.quota.tier) ? String(b.quota.tier) : '';
+                                return tA.localeCompare(tB) * dir;
+                            }
+                            if (sortKey === 'lastActive') {
+                                return ((a.last_used || 0) - (b.last_used || 0)) * dir;
+                            }
+                            if (sortKey === 'gemini' || sortKey === 'claude') {
+                                const qA = getUnifiedQuotas(a)[sortKey];
+                                const qB = getUnifiedQuotas(b)[sortKey];
+                                const vA = qA ? qA.pct : -1;
+                                const vB = qB ? qB.pct : -1;
+                                if (vA !== vB) return (vA - vB) * dir;
+                                return a.email.toLowerCase().localeCompare(b.email.toLowerCase());
+                            }
+                            return 0;
+                        });
+                        return out;
+                    }
+
+                    function renderSummaryBar() {
+                        const badge = document.getElementById('headerAccountCountBadge');
+                        if (badge) {
+                            badge.textContent = accounts.length + (accounts.length === 1 ? ' account' : ' accounts');
+                        }
+                        const strip = document.getElementById('summaryStrip');
+                        if (!strip) return;
+
+                        let readyCount = 0;
+                        let currentAcc = null;
+                        let bestGemini = null;
+                        let bestClaude = null;
+
+                        accounts.forEach(acc => {
+                            if (acc.isCurrent) currentAcc = acc;
+                            const uq = getUnifiedQuotas(acc);
+                            if (uq.state === 'ready') {
+                                const maxP = Math.max(uq.gemini ? uq.gemini.pct : 0, uq.claude ? uq.claude.pct : 0);
+                                if (maxP > 5) readyCount++;
+                                if (uq.gemini && (!bestGemini || uq.gemini.pct > bestGemini.pct || (uq.gemini.pct === bestGemini.pct && acc.isCurrent))) {
+                                    bestGemini = { acc: acc, pct: uq.gemini.pct };
+                                }
+                                if (uq.claude && (!bestClaude || uq.claude.pct > bestClaude.pct || (uq.claude.pct === bestClaude.pct && acc.isCurrent))) {
+                                    bestClaude = { acc: acc, pct: uq.claude.pct };
+                                }
+                            }
+                        });
+
+                        const curTier = currentAcc && currentAcc.quota && currentAcc.quota.tier ? formatTierBadge(currentAcc.quota.tier) : null;
+                        const curEmailShort = currentAcc ? escapeHtml(currentAcc.email.split('@')[0]) : '-';
+                        const curEmailFull = currentAcc ? escapeHtml(currentAcc.email) : msg('noAccount');
+
+                        const bestGHtml = bestGemini
+                            ? '<div class="summary-chip-value" style="color:' + getQuotaColor(bestGemini.pct) + ';">' + bestGemini.pct + '%</div>' +
+                              '<div class="summary-chip-sub" title="' + escapeHtml(bestGemini.acc.email) + '">' + escapeHtml(bestGemini.acc.email.split('@')[0]) + '</div>'
+                            : '<div class="summary-chip-value">-</div><div class="summary-chip-sub">No cached data</div>';
+                        const bestGBtn = (bestGemini && !bestGemini.acc.isCurrent && bestGemini.pct > 0)
+                            ? '<button class="teal" style="padding:3px 8px;font-size:10px;" data-id="' + escapeHtml(bestGemini.acc.id) + '" data-email="' + escapeHtml(bestGemini.acc.email) + '" onclick="switchAccount(this.dataset.id, this.dataset.email)">Switch</button>'
+                            : '';
+
+                        const bestCHtml = bestClaude
+                            ? '<div class="summary-chip-value" style="color:' + getQuotaColor(bestClaude.pct) + ';">' + bestClaude.pct + '%</div>' +
+                              '<div class="summary-chip-sub" title="' + escapeHtml(bestClaude.acc.email) + '">' + escapeHtml(bestClaude.acc.email.split('@')[0]) + '</div>'
+                            : '<div class="summary-chip-value">-</div><div class="summary-chip-sub">No cached data</div>';
+                        const bestCBtn = (bestClaude && !bestClaude.acc.isCurrent && bestClaude.pct > 0)
+                            ? '<button class="teal" style="padding:3px 8px;font-size:10px;" data-id="' + escapeHtml(bestClaude.acc.id) + '" data-email="' + escapeHtml(bestClaude.acc.email) + '" onclick="switchAccount(this.dataset.id, this.dataset.email)">Switch</button>'
+                            : '';
+
+                        strip.innerHTML =
+                            '<div class="summary-chip">' +
+                                '<div class="summary-chip-main">' +
+                                    '<span class="summary-chip-label">Accounts Pool</span>' +
+                                    '<div class="summary-chip-value">' + accounts.length + ' total · <span style="color:#4ade80;">' + readyCount + ' ready</span></div>' +
+                                    '<div class="summary-chip-sub">Gemini &amp; Claude unified</div>' +
+                                '</div>' +
+                            '</div>' +
+                            '<div class="summary-chip">' +
+                                '<div class="summary-chip-main">' +
+                                    '<span class="summary-chip-label">Active Account</span>' +
+                                    '<div class="summary-chip-value" title="' + curEmailFull + '">' + curEmailShort + '</div>' +
+                                    '<div class="summary-chip-sub">' + curEmailFull + '</div>' +
+                                '</div>' +
+                                (curTier ? '<span class="tier-pill ' + curTier.cls + '">' + curTier.text + '</span>' : '') +
+                            '</div>' +
+                            '<div class="summary-chip">' +
+                                '<div class="summary-chip-main">' +
+                                    '<span class="summary-chip-label">Best Gemini</span>' +
+                                    bestGHtml +
+                                '</div>' +
+                                bestGBtn +
+                            '</div>' +
+                            '<div class="summary-chip">' +
+                                '<div class="summary-chip-main">' +
+                                    '<span class="summary-chip-label">Best Claude</span>' +
+                                    bestCHtml +
+                                '</div>' +
+                                bestCBtn +
+                            '</div>';
+                    }
+
+                    function renderPoolRowHtml(label, iconSvg, pool) {
+                        if (!pool) {
+                            return '<div class="pool-row">' +
+                                '<div class="pool-row-top">' +
+                                    '<span class="pool-label">' + iconSvg + '<span>' + label + '</span></span>' +
+                                    '<span class="pool-pct" style="color:var(--text-secondary);opacity:0.5;">-</span>' +
+                                '</div>' +
+                                '<div class="pool-bar-track"><div class="pool-bar-fill" style="width:0%;"></div></div>' +
+                            '</div>';
+                        }
+                        return '<div class="pool-row" data-tooltip="' + escapeHtml(pool.tooltip) + '" onmouseenter="showCustomTooltip(event, this)" onmouseleave="hideCustomTooltip()" onmousemove="moveCustomTooltip(event)">' +
+                            '<div class="pool-row-top">' +
+                                '<span class="pool-label">' + iconSvg + '<span>' + label + '</span></span>' +
+                                '<span class="pool-meta-right">' +
+                                    '<span class="pool-sub">' + escapeHtml(pool.subText) + '</span>' +
+                                    '<span class="pool-pct" style="color:' + pool.color + ';">' + pool.pct + '%</span>' +
+                                '</span>' +
+                            '</div>' +
+                            '<div class="pool-bar-track">' +
+                                '<div class="pool-bar-fill" style="width:' + pool.pct + '%; background:' + pool.color + ';"></div>' +
+                            '</div>' +
+                        '</div>';
+                    }
+
+                    function renderTablePoolCellHtml(pool, qState, errText) {
+                        if (qState === 'forbidden') {
+                            return '<span style="color:#f87171;font-size:11px;">🚫 403</span>';
+                        }
+                        if (qState === 'error') {
+                            return '<span style="color:#f87171;font-size:11px;" title="' + escapeHtml(errText) + '">❌ Error</span>';
+                        }
+                        if (qState === 'loading' || qState === 'pending') {
+                            return '<span style="opacity:0.55;font-size:11px;">' + (qState === 'loading' ? '⏳ Loading' : '💤 Unloaded') + '</span>';
+                        }
+                        if (!pool) {
+                            return '<span style="opacity:0.4;font-size:11px;">-</span>';
+                        }
+                        return '<div class="table-pool-cell" data-tooltip="' + escapeHtml(pool.tooltip) + '" onmouseenter="showCustomTooltip(event, this)" onmouseleave="hideCustomTooltip()" onmousemove="moveCustomTooltip(event)">' +
+                            '<div class="table-pool-top">' +
+                                '<div class="table-pool-bar"><div class="pool-bar-fill" style="width:' + pool.pct + '%;background:' + pool.color + ';"></div></div>' +
+                                '<span class="table-pool-pct" style="color:' + pool.color + ';">' + pool.pct + '%</span>' +
+                            '</div>' +
+                            '<div class="table-pool-sub">' + escapeHtml(pool.subText) + '</div>' +
+                        '</div>';
                     }
 
                     function renderListView() {
+                        renderSummaryBar();
                         const tbody = document.getElementById('accountTableBody');
+                        if (!tbody) return;
                         tbody.innerHTML = '';
 
+                        const filtered = accounts.filter(acc => passesAccountFilter(acc, getUnifiedQuotas(acc)));
                         const listHeader = document.getElementById('listCounterHeader');
                         if (listHeader) {
-                            listHeader.innerHTML = \`# <span style="font-size:10px; opacity:0.6; font-weight:normal;">(\${accounts.length})</span>\`;
+                            listHeader.innerHTML = '# <span style="font-size:10px;opacity:0.6;font-weight:normal;">(' + filtered.length + ')</span>';
                         }
 
-                        // Update table header sort icons
-                        ['email', 'name', 'tier', 'quota', 'lastActive'].forEach(key => {
-                            const icon = document.getElementById(\`sort-icon-\${key}\`);
+                        ['email', 'tier', 'gemini', 'claude', 'lastActive'].forEach(key => {
+                            const icon = document.getElementById('sort-icon-' + key);
                             if (icon) {
                                 if (listSortKey === key) {
                                     icon.innerHTML = listSortOrder === 'asc' ? '▲' : '▼';
@@ -3258,398 +3575,157 @@ class DashboardProvider {
                             }
                         });
 
-                        if (accounts.length === 0) {
-                            tbody.innerHTML = \`<tr><td colspan="7" style="text-align:center;padding:30px;">\${msg('noAccount')}</td></tr>\`;
+                        if (filtered.length === 0) {
+                            tbody.innerHTML = '<tr><td colspan="7" style="text-align:center;padding:30px;color:var(--text-secondary);">' + msg('noAccount') + '</td></tr>';
                             return;
                         }
 
-                        let sortedAccounts = [...accounts];
-                        if (listSortKey !== 'default') {
-                            sortedAccounts.sort((a, b) => {
-                                let valA, valB;
-                                if (listSortKey === 'email') {
-                                    valA = a.email.toLowerCase();
-                                    valB = b.email.toLowerCase();
-                                } else if (listSortKey === 'name') {
-                                    valA = (a.name || '').toLowerCase();
-                                    valB = (b.name || '').toLowerCase();
-                                } else if (listSortKey === 'tier') {
-                                    valA = (a.quota && a.quota.tier) ? a.quota.tier : '';
-                                    valB = (b.quota && b.quota.tier) ? b.quota.tier : '';
-                                } else if (listSortKey === 'lastActive') {
-                                    valA = a.last_used || 0;
-                                    valB = b.last_used || 0;
-                                } else if (listSortKey === 'quota') {
-                                    const qA = getGroupQuotas(a);
-                                    const qB = getGroupQuotas(b);
-                                    for (let i = 0; i < Math.max(qA.length, qB.length); i++) {
-                                        const qtA = qA[i] !== undefined ? qA[i] : -1;
-                                        const qtB = qB[i] !== undefined ? qB[i] : -1;
-                                        if (qtA !== qtB) {
-                                            return listSortOrder === 'asc' ? qtA - qtB : qtB - qtA;
-                                        }
-                                    }
-                                    return 0;
-                                }
-                                
-                                if (valA < valB) return listSortOrder === 'asc' ? -1 : 1;
-                                if (valA > valB) return listSortOrder === 'asc' ? 1 : -1;
-                                return 0;
-                            });
-                        }
-
+                        const sortedAccounts = sortAccountList(filtered, listSortKey, listSortOrder);
                         sortedAccounts.forEach(acc => {
                             const tr = document.createElement('tr');
                             if (acc.isCurrent) tr.className = 'current-account';
 
-                            const lastUsedDate = new Date(acc.last_used);
-                            const lastUsedStr = lastUsedDate.toLocaleString('en-US', { month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' });
-                            
+                            const lastUsedDate = new Date(acc.last_used || 0);
+                            const lastUsedStr = acc.last_used ? lastUsedDate.toLocaleString('en-US', { month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hour12: false }) : '-';
                             const statusDotClass = acc.isCurrent ? 'active' : 'inactive';
                             const statusTitle = acc.isCurrent ? msg('activeStatus') : msg('inactiveStatus');
+                            const tierBadge = formatTierBadge(acc.quota && acc.quota.tier);
+                            const uq = getUnifiedQuotas(acc);
 
-                            const subTier = (acc.quota && acc.quota.tier) ? acc.quota.tier : '-';
+                            const accSub = (acc.name && acc.name.trim() && acc.name.trim().toLowerCase() !== acc.email.split('@')[0].toLowerCase())
+                                ? '<div style="font-size:10px;color:var(--text-secondary);">' + escapeHtml(acc.name) + '</div>'
+                                : '';
 
-                            // Compute per-group quota display
-                            let groupQuotasHtml = '';
-                            let stackFullTitle = '';
+                            const actionSwitchHtml = !acc.isCurrent
+                                ? '<button class="teal icon-btn" title="' + escapeHtml(msg('switchBtn')) + '" data-id="' + escapeHtml(acc.id) + '" data-email="' + escapeHtml(acc.email) + '" onclick="switchAccount(this.dataset.id, this.dataset.email)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M8 3 4 7l4 4"/><path d="M4 7h16"/><path d="M16 21l4-4-4-4"/><path d="M20 17H4"/></svg></button>'
+                                : '<span style="font-size:13px;color:#4ade80;margin-right:6px;font-weight:700;" title="' + escapeHtml(msg('currentAccountLabel')) + '">✓</span>';
 
-                            if (!acc.quota || acc.quota.is_error) {
-                                groupQuotasHtml = \`<div style="opacity:0.4; font-size:10px; text-align:center;">\${acc.quota?.is_error ? '❌' : '⏳'}</div>\`;
-                                stackFullTitle = acc.quota?.is_error ? msg('quotaFetchError') : msg('quotaPendingRefresh');
-                            } else {
-                                const allGroupDetails = [];
-                                const itemsToRender = [];
-
-                                if (acc.quota && acc.quota.models && acc.quota.models.length > 0) {
-                                    const displayModels = compactModelsForDisplay(acc.quota.models);
-                                    const sortedModels = [...displayModels].sort((a, b) => 
-                                        a.name.localeCompare(b.name, undefined, { sensitivity: 'base', numeric: true })
-                                    );
-                                    sortedModels.forEach(m => itemsToRender.push({ model: m }));
-                                }
-
-                                function makeAsciiBar(pct) {
-                                    const safePct = Math.max(0, Math.min(100, Math.round(pct || 0)));
-                                    return '<span class="tt-bar"><span class="tt-fill" style="width:' + safePct + '%;"></span></span>';
-                                }
-
-                                function formatCountdown(rawTime) {
-                                    if (!rawTime) return '-';
-                                    const d = new Date(rawTime);
-                                    if (isNaN(d.getTime())) return '-';
-                                    const diff = d.getTime() - Date.now();
-                                    if (diff <= 0) return msg('reset');
-                                    const h = Math.floor(diff / 3600000);
-                                    const m = Math.floor((diff % 3600000) / 60000);
-                                    if (h >= 24) {
-                                        const days = Math.floor(h / 24);
-                                        return days + 'd' + (h % 24) + 'h';
-                                    }
-                                    const tStr = d.toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit', hour12: false });
-                                    return h + 'h' + String(m).padStart(2, '0') + 'm (' + tStr + ')';
-                                }
-
-                                const hasAny5h = itemsToRender.some(it => it.model && it.model.has_5h);
-
-                                if (itemsToRender.length > 0) {
-                                    itemsToRender.forEach(it => {
-                                        const m = it.model;
-                                        const effectivePct = m.has_5h ? m.percentage : (m.weekly_percentage !== undefined ? m.weekly_percentage : m.percentage);
-                                        const icon = effectivePct > 50 ? '🟢' : (effectivePct > 20 ? '🟡' : '🔴');
-                                        
-                                        // Weekly quota text
-                                        const wPct = m.weekly_percentage !== undefined ? m.weekly_percentage : m.percentage;
-                                        const wStr = (wPct.toFixed(0) + '%').padStart(4, ' ');
-                                        const rwStr = formatCountdown(m.weekly_reset_time_raw || m.weekly_reset_time || (!m.has_5h ? m.reset_time_raw : ''));
-                                        const weeklyCell = '<span>📅 ' + makeAsciiBar(wPct) + ' ' + wStr + ' → ' + rwStr + '</span>';
-                                        const nameCell = '<span>' + icon + ' ' + escapeHtml(m.name) + '</span>';
-
-                                        if (hasAny5h) {
-                                            // When account has 5H quota, align 3 columns (leave empty cell for models without 5H)
-                                            let h5Cell = '<span></span>';
-                                            if (m.has_5h) {
-                                                const p5Str = (m.percentage.toFixed(0) + '%').padStart(4, ' ');
-                                                const r5Str = formatCountdown(m.reset_time_raw || m.reset_time);
-                                                h5Cell = '<span>🕒 ' + makeAsciiBar(m.percentage) + ' ' + p5Str + ' → ' + r5Str + '</span>';
-                                            }
-                                            allGroupDetails.push(nameCell + h5Cell + weeklyCell);
-                                        } else {
-                                            // When account has no 5H quota (Free account), display weekly quota in compact 2 columns
-                                            allGroupDetails.push(nameCell + weeklyCell);
-                                        }
-                                    });
-                                    const gridClass = hasAny5h ? 'tt-grid-3' : 'tt-grid-2';
-                                    stackFullTitle = '<div class="' + gridClass + '">' + allGroupDetails.join('') + '</div>';
-                                } else {
-                                    stackFullTitle = '  ( ' + msg('noAccount') + ' )';
-                                }
-
-                                // Build group bar chart HTML
-                                const groups = (groupsConfig && groupsConfig.groups && groupsConfig.groups.length > 0)
-                                    ? groupsConfig.groups
-                                    : [{ name: 'Default', officialName: 'Default', id: 'default' }];
-
-                                function getGroupQuotaVal(g, winType) {
-                                    if (acc.quota.quota_groups && acc.quota.quota_groups.length > 0) {
-                                        const qg = acc.quota.quota_groups.find(item => {
-                                            const dn = (item.displayName || '').toLowerCase();
-                                            const on = (g.officialName || '').toLowerCase();
-                                            const gid = (g.id || '').toLowerCase();
-                                            if (dn === on) return true;
-                                            if (gid.includes('claude') || gid.includes('3p')) return dn.includes('claude') || dn.includes('gpt') || dn.includes('3p');
-                                            if (gid === 'gemini_models' || gid === 'gemini') return dn === 'gemini models' || dn === 'gemini';
-                                            const spToken = gid.replace(/gemini_?/g, '').replace(/_models?/g, '').replace(/[^a-z0-9]+/g, '');
-                                            if (spToken && dn.includes(spToken)) return true;
-                                            return false;
-                                        });
-                                        if (qg && qg.buckets) {
-                                            const b = qg.buckets.find(bk => {
-                                                const w = (bk.window || '').toLowerCase();
-                                                const bid = (bk.bucketId || '').toLowerCase();
-                                                if (winType === '5h') {
-                                                    const is5h = w.includes('5h') || bid.includes('5h') || w.includes('hour') || bid.includes('hour');
-                                                    return is5h && Boolean((bk.resetTimeRaw || bk.resetTime || '').trim());
-                                                }
-                                                return w.includes('week') || bid.includes('week');
-                                            });
-                                            if (b) return b.percentage;
-                                        }
-                                    }
-                                    const gid = (g.id || '').toLowerCase();
-                                    const on = (g.officialName || '').toLowerCase();
-                                    const isClaude = gid.includes('claude') || gid.includes('3p') || on.includes('claude');
-                                    const isGeminiBase = (gid === 'gemini_models' || gid === 'gemini' || on === 'gemini models' || on === 'gemini');
-                                    const spToken = gid.replace(/gemini_?/g, '').replace(/_models?/g, '').replace(/[^a-z0-9]+/g, '');
-                                    const matched = (acc.quota.models || []).filter(m => {
-                                        const mn = (m.name || '').toLowerCase();
-                                        if (isClaude) return mn.includes('claude') || mn.includes('gpt');
-                                        if (spToken && !isGeminiBase) return mn.includes(spToken);
-                                        if (isGeminiBase) return mn.includes('gemini');
-                                        return false;
-                                    });
-                                    if (matched.length > 0) {
-                                        if (winType === '5h') {
-                                            const m5 = matched.filter(m => m.has_5h);
-                                            return m5.length > 0 ? Math.min(...m5.map(m => m.percentage)) : -1;
-                                        } else {
-                                            return Math.min(...matched.map(m => m.weekly_percentage !== undefined ? m.weekly_percentage : m.percentage));
-                                        }
-                                    }
-                                    return -1;
-                                }
-
-                                const activeGroupsForAcc = groups.filter(g => getGroupQuotaVal(g, 'weekly') >= 0 || getGroupQuotaVal(g, '5h') >= 0);
-
-                                if (activeGroupsForAcc.length === 0) {
-                                    groupQuotasHtml = '<div style="opacity:0.4; font-size:10px; text-align:center;">-</div>';
-                                } else {
-                                    const barsWeeklyHtml = activeGroupsForAcc.map(g => {
-                                        const val = getGroupQuotaVal(g, 'weekly');
-                                        if (val < 0) return '<div class="group-quota-bar no-data"></div>';
-                                        let color = '#4ade80';
-                                        if (val <= 20) color = '#f87171';
-                                        else if (val <= 50) color = '#fbbf24';
-                                        return '<div class="group-quota-bar" title="' + (g.name || g.officialName) + ': ' + val + '%"><div class="group-quota-fill" style="width:' + val + '%; background:' + color + '"></div></div>';
-                                    }).join('');
-
-                                    const isOverdue = (acc.quota.models || []).some(m => {
-                                        const raw5h = m.has_5h ? (m.reset_time_raw || m.reset_time) : null;
-                                        const is5hOverdue = raw5h && !isNaN(new Date(raw5h).getTime()) && (new Date(raw5h).getTime() <= Date.now());
-                                        
-                                        const rawWeekly = m.weekly_reset_time_raw || m.weekly_reset_time || (!m.has_5h ? m.reset_time_raw : '');
-                                        const isWeeklyOverdue = rawWeekly && !isNaN(new Date(rawWeekly).getTime()) && (new Date(rawWeekly).getTime() <= Date.now());
-                                        
-                                        return is5hOverdue || isWeeklyOverdue;
-                                    });
-
-                                    if (isOverdue) {
-                                        // Past reset time (either 5H or weekly): center hourglass icon instead of stale progress bar
-                                        groupQuotasHtml = '<div style="opacity:0.75; font-size:12px; text-align:center;">⌛</div>';
-                                    } else if (hasAny5h) {
-                                        const bars5hHtml = activeGroupsForAcc.map(g => {
-                                            const val = getGroupQuotaVal(g, '5h');
-                                            if (val < 0) return '<div class="group-quota-bar no-data"></div>';
-                                            let color = '#4ade80';
-                                            if (val <= 20) color = '#f87171';
-                                            else if (val <= 50) color = '#fbbf24';
-                                            return '<div class="group-quota-bar" title="' + (g.name || g.officialName) + ' (5H): ' + val + '%"><div class="group-quota-fill" style="width:' + val + '%; background:' + color + '"></div></div>';
-                                        }).join('');
-
-                                        groupQuotasHtml = 
-                                            '<div class="group-quota-row">' +
-                                                '<span class="group-quota-label" title="' + msg('quotaWindow5h') + '">🕒</span>' +
-                                                '<div class="group-quota-bars">' + bars5hHtml + '</div>' +
-                                            '</div>' +
-                                            '<div class="group-quota-row">' +
-                                                '<span class="group-quota-label" title="' + msg('quotaWindowWeekly') + '">📅</span>' +
-                                                '<div class="group-quota-bars">' + barsWeeklyHtml + '</div>' +
-                                            '</div>';
-                                    } else {
-                                        // No 5H quota: render single weekly quota row only
-                                        groupQuotasHtml = 
-                                            '<div class="group-quota-row">' +
-                                                '<span class="group-quota-label" title="' + msg('quotaWindowWeekly') + '">📅</span>' +
-                                                '<div class="group-quota-bars">' + barsWeeklyHtml + '</div>' +
-                                            '</div>';
-                                    }
-                                }
-                            }
-
-                            tr.innerHTML = \`
-                                <td><span class="status-dot \${statusDotClass}" title="\${statusTitle}"></span></td>
-                                <td>\${acc.email}</td>
-                                <td>\${acc.name || '-'}</td>
-                                <td><span class="badge" style="background:#e0f2fe;color:#0369a1;border:1px solid #7dd3fc; margin-left: 0;">\${subTier}</span></td>
-                                <td><div class="group-quota-stack" 
-                                         data-tooltip="\${stackFullTitle.replace(/\"/g, '&quot;')}"
-                                         onmouseenter="showCustomTooltip(event, this)" 
-                                         onmouseleave="hideCustomTooltip()"
-                                         onmousemove="moveCustomTooltip(event)">\${groupQuotasHtml || '-'}</div></td>
-                                <td style="color:var(--text-secondary);font-size:12px;">\${lastUsedStr}</td>
-                                <td style="text-align: right;">
-                                    <div class="btn-group" style="justify-content: flex-end;">
-                                        \${!acc.isCurrent ? \`<button class="teal icon-btn" title="\${msg('switchBtn')}" onclick="switchAccount('\${acc.id}', '\${acc.email}')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M8 3 4 7l4 4"/><path d="M4 7h16"/><path d="M16 21l4-4-4-4"/><path d="M20 17H4"/></svg></button>\` : \`<span style="font-size:14px;color:#4ade80;margin-right:8px;font-weight:bold;" title="\${msg('currentAccountLabel')}">✓</span>\`}
-                                        <button class="secondary icon-btn" title="\${msg('refreshBtn')}" onclick="refreshAccount('\${acc.id}', this)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-9-9c2.52 0 4.93 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/></svg></button>
-                                        <button class="secondary icon-btn" title="\${msg('exportTokenBtn')}" onclick="exportToken('\${acc.id}')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="m15.5 7.5 2.3 2.3a1 1 0 0 0 1.4 0l2.1-2.1a1 1 0 0 0 0-1.4L19 4"/><path d="m21 2-9.6 9.6"/><circle cx="7.5" cy="15.5" r="5.5"/></svg></button>
-                                        <button class="secondary icon-btn danger-hover" title="\${msg('deleteBtn')}" onclick="deleteAccount('\${acc.id}', '\${acc.email}')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/><line x1="10" x2="10" y1="11" y2="17"/><line x1="14" x2="14" y1="11" y2="17"/></svg></button>
-                                    </div>
-                                </td>
-                            \`;
+                            tr.innerHTML =
+                                '<td><span class="status-dot ' + statusDotClass + '" title="' + escapeHtml(statusTitle) + '"></span></td>' +
+                                '<td><div style="font-weight:600;">' + escapeHtml(acc.email) + '</div>' + accSub + '</td>' +
+                                '<td><span class="tier-pill ' + tierBadge.cls + '">' + tierBadge.text + '</span></td>' +
+                                '<td>' + renderTablePoolCellHtml(uq.gemini, uq.state, uq.errorMessage) + '</td>' +
+                                '<td>' + renderTablePoolCellHtml(uq.claude, uq.state, uq.errorMessage) + '</td>' +
+                                '<td style="color:var(--text-secondary);font-size:11px;">' + lastUsedStr + '</td>' +
+                                '<td style="text-align:right;">' +
+                                    '<div class="btn-group" style="justify-content:flex-end;">' +
+                                        actionSwitchHtml +
+                                        '<button class="secondary icon-btn" title="' + escapeHtml(msg('refreshBtn')) + '" data-id="' + escapeHtml(acc.id) + '" onclick="refreshAccount(this.dataset.id, this)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-9-9c2.52 0 4.93 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/></svg></button>' +
+                                        '<button class="secondary icon-btn" title="' + escapeHtml(msg('exportTokenBtn')) + '" data-id="' + escapeHtml(acc.id) + '" onclick="exportToken(this.dataset.id)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="m15.5 7.5 2.3 2.3a1 1 0 0 0 1.4 0l2.1-2.1a1 1 0 0 0 0-1.4L19 4"/><path d="m21 2-9.6 9.6"/><circle cx="7.5" cy="15.5" r="5.5"/></svg></button>' +
+                                        '<button class="secondary icon-btn danger-hover" title="' + escapeHtml(msg('deleteBtn')) + '" data-id="' + escapeHtml(acc.id) + '" data-email="' + escapeHtml(acc.email) + '" onclick="deleteAccount(this.dataset.id, this.dataset.email)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/><line x1="10" x2="10" y1="11" y2="17"/><line x1="14" x2="14" y1="11" y2="17"/></svg></button>' +
+                                    '</div>' +
+                                '</td>';
                             tbody.appendChild(tr);
                         });
                     }
 
-function render() {
-    const tabContainer = document.getElementById('tabContainer');
-    const panelContainer = document.getElementById('panelContainer');
+                    function render() {
+                        renderSummaryBar();
+                        const grid = document.getElementById('accountGridContainer');
+                        if (!grid) {
+                            updateViewUI();
+                            return;
+                        }
+                        grid.innerHTML = '';
 
-    tabContainer.innerHTML = '';
-    panelContainer.innerHTML = '';
+                        const gridSortEl = document.getElementById('gridSortSelect');
+                        if (gridSortEl) gridSortEl.value = gridSortKey;
+                        ['all', 'ready', 'low'].forEach(f => {
+                            const el = document.getElementById('filter' + f.charAt(0).toUpperCase() + f.slice(1) + 'Btn');
+                            if (el) el.classList.toggle('active', f === accountFilter);
+                        });
 
-    const tabHeaderGroup = document.createElement('div');
-    tabHeaderGroup.style = "display: flex; justify-content: space-between; align-items: center; padding: 4px 6px 8px 6px; margin-bottom: 2px; border-bottom: 1px solid var(--border-color); font-size: 11px; font-weight: 700; color: var(--text-secondary); letter-spacing: 0.5px;";
-    tabHeaderGroup.innerHTML = \`<span>ACCOUNTS</span><span style="background: rgba(14, 165, 233, 0.15); color: var(--primary-blue); padding: 2px 6px; border-radius: 10px; font-size: 9px; line-height: 1;">\${accounts.length}</span>\`;
-    tabContainer.appendChild(tabHeaderGroup);
+                        if (accounts.length === 0) {
+                            grid.innerHTML = '<div class="empty-state" style="grid-column:1/-1;"><div class="empty-state-icon">📭</div><p>' + msg('noAccount') + '</p></div>';
+                            updateViewUI();
+                            return;
+                        }
 
-    // Render Tabs View
-    accounts.forEach(acc => {
-        const tab = document.createElement('div');
-        tab.className = 'tab' + (acc.id === activeAccountId ? ' active' : '');
-        const shortEmail = acc.email.split('@')[0];
-        const dotColor = acc.isCurrent ? '#4ade80' : 'var(--text-secondary)';
-        const dotGlow = acc.isCurrent ? 'box-shadow: 0 0 8px rgba(74, 222, 128, 0.6);' : 'opacity: 0.3;';
-        tab.innerHTML = \`<span style="display:inline-block; width:6px; height:6px; border-radius:50%; background:\${dotColor}; \${dotGlow} margin-right:6px; flex-shrink:0;"></span>
-                         <span class="tab-name">\${shortEmail}</span>\`;
-        if (acc.isCurrent) {
-            tab.innerHTML += \`<span class="badge" style="margin-left:4px; padding:1px 4px; font-size:9px;">\${msg('currentAccountLabel').toUpperCase()}</span>\`;
-        }
+                        const filtered = accounts.filter(acc => passesAccountFilter(acc, getUnifiedQuotas(acc)));
+                        if (filtered.length === 0) {
+                            grid.innerHTML = '<div class="empty-state" style="grid-column:1/-1;padding:36px 20px;"><p>No matching accounts.</p></div>';
+                            updateViewUI();
+                            return;
+                        }
 
-        tab.setAttribute('data-tooltip', acc.email);
-        tab.onmouseenter = (e) => showCustomTooltip(e, tab);
-        tab.onmouseleave = () => hideCustomTooltip();
-        tab.onmousemove = (e) => moveCustomTooltip(e);
-                            tab.onclick = () => {
-                                activeAccountId = acc.id;
-                                vscode.setState({ activeAccountId: activeAccountId });
-                                render();
-                            };
-                            tabContainer.appendChild(tab);
+                        const sortOrder = (gridSortKey === 'email') ? 'asc' : 'desc';
+                        const sorted = sortAccountList(filtered, gridSortKey, sortOrder);
+                        const geminiIcon = getModelLogoSvg('gemini');
+                        const claudeIcon = getModelLogoSvg('claude');
 
-                            const panel = document.createElement('div');
-                            panel.className = 'account-panel' + (acc.id === activeAccountId ? ' active' : '');
+                        sorted.forEach(acc => {
+                            const card = document.createElement('div');
+                            card.className = 'account-card' + (acc.isCurrent ? ' current-account' : '');
 
-                            let quotaHtml = '';
-                            if (acc.quota && acc.quota.is_error) {
-                                // Quota fetch returned specific error (e.g. 429 / 500)
-                                const isRateLimit = acc.quota.error_status === 429;
-                                const errorTitle = isRateLimit ? msg('quotaRateLimited') : msg('quotaFetchError');
-                                const errorDetail = acc.quota.error_message || 'Unknown error';
-                                quotaHtml = \`
-                                    <div style="text-align:center; padding: 24px 20px; background: rgba(248, 113, 113, 0.08); border-radius: 12px; border: 1px dashed rgba(248, 113, 113, 0.5); color: var(--text-secondary); margin-top:20px;">
-                                        <div style="font-size: 24px; margin-bottom:12px;">\${isRateLimit ? '⏱️' : '❌'}</div>
-                                        <div style="color: #f87171; font-weight: 600; font-size: 15px;">\${errorTitle}</div>
-                                        <div style="font-size: 12px; margin-top: 8px; line-height: 1.6; opacity: 0.8;">\${msg('quotaErrorDetail', errorDetail)}</div>
-                                        <div style="font-size: 12px; margin-top: 12px; padding-top: 12px; border-top: 1px solid rgba(248, 113, 113, 0.15); color: var(--vscode-textLink-foreground); cursor: pointer;" onclick="refreshAccount('\${acc.id}')">
-                                            \${msg('quotaRetryHint')}
-                                        </div>
-                                    </div>\`;
-                            } else if (acc.quota && !acc.quota.is_forbidden) {
-                                if (acc.quota.models && acc.quota.models.length > 0) {
-                                    quotaHtml = renderModelsGrid(compactModelsForDisplay(acc.quota.models));
-                                } else {
-                                    quotaHtml = \`
-                                        <div style="text-align:center; padding: 24px 20px; background: rgba(14, 165, 233, 0.05); border-radius: 12px; border: 1px dashed rgba(14, 165, 233, 0.4); color: var(--text-secondary); margin-top:20px;">
-                                            <div style="font-size: 24px; margin-bottom:12px;">ℹ️</div>
-                                            <div style="color: var(--text-primary); font-weight: 600; font-size: 14px;">\${msg('noAccount')}</div>
-                                        </div>\`;
-                                }
+                            const uq = getUnifiedQuotas(acc);
+                            const tierBadge = formatTierBadge(acc.quota && acc.quota.tier);
+                            const lastUsedDate = new Date(acc.last_used || 0);
+                            const lastUsedStr = acc.last_used
+                                ? lastUsedDate.toLocaleString('en-US', { month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hour12: false })
+                                : '-';
+
+                            let bodyHtml = '';
+                            if (uq.state === 'ready') {
+                                bodyHtml = '<div class="pool-list">' +
+                                    renderPoolRowHtml('Gemini', geminiIcon, uq.gemini) +
+                                    renderPoolRowHtml('Claude', claudeIcon, uq.claude) +
+                                '</div>';
+                            } else if (uq.state === 'forbidden') {
+                                bodyHtml = '<div class="pool-empty-state error">' +
+                                    '<span>🚫 HTTP 403 Forbidden</span>' +
+                                    '<button class="secondary" style="padding:3px 8px;font-size:11px;" data-id="' + escapeHtml(acc.id) + '" onclick="refreshAccount(this.dataset.id, this)">Retry</button>' +
+                                '</div>';
+                            } else if (uq.state === 'error') {
+                                const errPrefix = uq.errorStatus === 429 ? '⏱️ Rate Limited (429)' : ('❌ ' + escapeHtml(uq.errorMessage));
+                                bodyHtml = '<div class="pool-empty-state error">' +
+                                    '<span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;" title="' + escapeHtml(uq.errorMessage) + '">' + errPrefix + '</span>' +
+                                    '<button class="secondary" style="padding:3px 8px;font-size:11px;" data-id="' + escapeHtml(acc.id) + '" onclick="refreshAccount(this.dataset.id, this)">Retry</button>' +
+                                '</div>';
+                            } else if (uq.state === 'loading') {
+                                bodyHtml = '<div class="pool-empty-state">' +
+                                    '<span>⏳ ' + escapeHtml(msg('loading')) + '</span>' +
+                                    '<button class="secondary" style="padding:3px 8px;font-size:11px;" data-id="' + escapeHtml(acc.id) + '" onclick="refreshAccount(this.dataset.id, this)">↻</button>' +
+                                '</div>';
                             } else {
-                                // Differentiate prompt between current account and non-current accounts
-                                if (acc.isCurrent) {
-                                    // Current account has no data - may still be loading
-                                    quotaHtml = \`
-                                        <div style="text-align:center; padding: 20px; background: rgba(14, 165, 233, 0.05); border-radius: 12px; border: 1px dashed rgba(14, 165, 233, 0.4); color: var(--text-secondary); margin-top:20px;">
-                                            <div style="font-size: 18px; margin-bottom:8px;">⏳</div>
-                                            <div style="color: var(--text-primary);">\${msg('loading')}</div>
-                                            <div style="font-size: 12px; margin-top: 8px; opacity: 0.8;">\${msg('loadingTooltip')}</div>
-                                        </div>\`;
-                                } else {
-                                    // Non-current account has no cached data yet - show friendly prompt
-                                    quotaHtml = \`
-                                        <div style="text-align:center; padding: 24px 20px; background: rgba(14, 165, 233, 0.05); border-radius: 12px; border: 1px dashed rgba(14, 165, 233, 0.4); color: var(--text-secondary); margin-top:20px;">
-                                            <div style="font-size: 24px; margin-bottom:12px;">💤</div>
-                                            <div style="color: var(--text-primary); font-weight: 600; font-size: 15px;">\${msg('quotaPendingRefresh')}</div>
-                                            <div style="font-size: 12px; margin-top: 8px; line-height: 1.6; opacity: 0.8;">\${msg('quotaPendingDetail')}</div>
-                                            <div style="font-size: 12px; margin-top: 12px; padding-top: 12px; border-top: 1px solid rgba(14, 165, 233, 0.1); color: var(--vscode-textLink-foreground); cursor: pointer;" onclick="refreshAccount('\${acc.id}')">
-                                                \${msg('quotaManualRefresh')}
-                                            </div>
-                                        </div>\`;
-                                }
+                                bodyHtml = '<div class="pool-empty-state">' +
+                                    '<span>💤 ' + escapeHtml(msg('quotaPendingRefresh')) + '</span>' +
+                                    '<button class="secondary" style="padding:3px 8px;font-size:11px;" data-id="' + escapeHtml(acc.id) + '" onclick="refreshAccount(this.dataset.id, this)">Load Quota</button>' +
+                                '</div>';
                             }
 
-                            const lastUsedDate = new Date(acc.last_used);
-                            const lastUsedStr = lastUsedDate.toLocaleString('en-US', { 
-                                month: '2-digit', 
-                                day: '2-digit', 
-                                hour: '2-digit', 
-                                minute: '2-digit' 
-                            });
+                            const nameDisplay = (acc.name && acc.name.trim()) ? escapeHtml(acc.name.trim()) : '&nbsp;';
+                            const switchBtnHtml = acc.isCurrent
+                                ? '<button class="secondary" disabled style="padding:4px 10px;font-size:11px;opacity:0.75;">✓ ' + escapeHtml(msg('currentAccountLabel')) + '</button>'
+                                : '<button class="teal" style="padding:4px 12px;font-size:11px;" data-id="' + escapeHtml(acc.id) + '" data-email="' + escapeHtml(acc.email) + '" onclick="switchAccount(this.dataset.id, this.dataset.email)">' + escapeHtml(msg('switchBtn')) + '</button>';
 
-                            panel.innerHTML = \`
-                                <div class="panel-header">
-                                    <div class="account-info">
-                                        <div class="account-info-row">
-                                            <h2>\${acc.name || msg('unnamedAccount')}</h2>
-                                            \${acc.quota?.tier ? 
-                                                \`<span class="badge" style="background:var(--accent-blue);color:var(--primary-blue);margin-left:0;border:1px solid var(--primary-blue)">\${acc.quota.tier.toUpperCase()}</span>\` : 
-                                                \`<span class="badge" style="background:transparent;color:var(--text-secondary);margin-left:0;border:1px solid var(--border-color);opacity:0.6;">-</span>\`
-                                            }
-                                        </div>
-                                        <div class="account-info-meta">
-                                            <span>\${acc.email}</span>
-                                            <span class="meta-divider">|</span>
-                                            <span style="opacity: 0.8;">\${msg('lastActiveHeader')}: \${lastUsedStr}</span>
-                                        </div>
-                                    </div>
-                                    <div class="btn-group">
-                                        <button class="secondary" onclick="refreshAccount('\${acc.id}')">\${msg('refreshBtn')}</button>
-                                        <button class="secondary" onclick="exportToken('\${acc.id}')">🔑 \${msg('exportTokenBtn')}</button>
-                                        <button onclick="switchAccount('\${acc.id}', '\${acc.email}')" \${acc.isCurrent ? 'disabled' : ''}>
-                                            \${acc.isCurrent ? msg('currentAccountLabel') : msg('switchBtn')}
-                                        </button>
-                                    </div>
-                                </div>
-                                \${quotaHtml}
-                                <div style="margin-top: 10px; padding-top: 12px; border-top: 1px solid var(--border-color); display:flex; justify-content: flex-end;">
-                                    <button class="danger" onclick="deleteAccount('\${acc.id}', '\${acc.email}')">\${msg('deleteBtn')}</button>
-                                </div>
-                            \`;
-                            panelContainer.appendChild(panel);
+                            card.innerHTML =
+                                '<div class="account-card-head">' +
+                                    '<div class="account-card-ident">' +
+                                        '<span class="status-dot ' + (acc.isCurrent ? 'active' : 'inactive') + '"></span>' +
+                                        '<div class="account-card-titles">' +
+                                            '<div class="account-card-email" title="' + escapeHtml(acc.email) + '">' + escapeHtml(acc.email) + '</div>' +
+                                            '<div class="account-card-name">' + nameDisplay + '</div>' +
+                                        '</div>' +
+                                    '</div>' +
+                                    '<div class="account-card-badges">' +
+                                        (acc.isCurrent ? '<span class="active-pill">ACTIVE</span>' : '') +
+                                        '<span class="tier-pill ' + tierBadge.cls + '">' + tierBadge.text + '</span>' +
+                                    '</div>' +
+                                '</div>' +
+                                bodyHtml +
+                                '<div class="account-card-foot">' +
+                                    '<span class="account-card-time">' + escapeHtml(msg('lastActiveHeader')) + ': ' + lastUsedStr + '</span>' +
+                                    '<div class="btn-group">' +
+                                        switchBtnHtml +
+                                        '<button class="secondary icon-btn" title="' + escapeHtml(msg('refreshBtn')) + '" data-id="' + escapeHtml(acc.id) + '" onclick="refreshAccount(this.dataset.id, this)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-9-9c2.52 0 4.93 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/></svg></button>' +
+                                        '<button class="secondary icon-btn" title="' + escapeHtml(msg('exportTokenBtn')) + '" data-id="' + escapeHtml(acc.id) + '" onclick="exportToken(this.dataset.id)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="m15.5 7.5 2.3 2.3a1 1 0 0 0 1.4 0l2.1-2.1a1 1 0 0 0 0-1.4L19 4"/><path d="m21 2-9.6 9.6"/><circle cx="7.5" cy="15.5" r="5.5"/></svg></button>' +
+                                        '<button class="secondary icon-btn danger-hover" title="' + escapeHtml(msg('deleteBtn')) + '" data-id="' + escapeHtml(acc.id) + '" data-email="' + escapeHtml(acc.email) + '" onclick="deleteAccount(this.dataset.id, this.dataset.email)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/><line x1="10" x2="10" y1="11" y2="17"/><line x1="14" x2="14" y1="11" y2="17"/></svg></button>' +
+                                    '</div>' +
+                                '</div>';
+                            grid.appendChild(card);
                         });
                         updateViewUI();
                     }
-
                     let currentSourceAccountId = '__all__';
 
                     function populateGroupSourceSelect() {
@@ -3867,7 +3943,7 @@ function render() {
                         const btns = document.querySelectorAll('button[onclick*="switchAccount"]');
                         btns.forEach(b => {
                             const oc = b.getAttribute('onclick') || '';
-                            if (oc.includes(id)) {
+                            if (oc.includes(id) || (b.dataset && b.dataset.id === id)) {
                                 _touchedSwitchBtns.push({ el: b, html: b.innerHTML, wasDisabled: b.disabled });
                                 b.disabled = true;
                                 b.style.opacity = '0.6';

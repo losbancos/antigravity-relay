@@ -1,7 +1,7 @@
 <div align="center">
   <img src="resources/logo.png" alt="Antigravity Relay Logo" width="112" height="112" />
   <h1>Antigravity Relay</h1>
-  <p><strong>Zero-downtime multi-account hot switching, dual-window quota monitoring, and task-aware auto-rotation for Antigravity IDE.</strong></p>
+  <p><strong>Zero-downtime multi-account hot switching and unified Gemini &amp; Claude quota dashboard for Antigravity IDE.</strong></p>
 
   <p>
     <a href="https://open-vsx.org/extension/phuonghuster7/antigravity-relay">
@@ -31,15 +31,31 @@
 
 ## Overview
 
-**Antigravity Relay** is an extension for **Antigravity IDE** and VS Code-compatible editors that keeps your AI coding sessions running uninterrupted across multiple Google Antigravity accounts. It tracks both **5-hour sliding** and **7-day weekly** quotas in real time, hot-swaps active credentials via internal IPC without restarting your IDE window, and automatically rotates away from exhausted (`<= 5%`, `0%`, or `429`) accounts once running agent tasks finish.
+**Antigravity Relay** is an extension for **Antigravity IDE** and VS Code-compatible editors that keeps your AI coding sessions running uninterrupted across multiple Google Antigravity accounts. It monitors all saved accounts together in a unified **Gemini & Claude** quota dashboard (tracking both **5-hour sliding** and **7-day weekly** windows), and hot-swaps active credentials via internal IPC without restarting your IDE window.
 
 | Capability | What It Does |
 | --- | --- |
+| **Unified Multi-Account Dashboard** | View all accounts side-by-side in **Dashboard** (card grid) or **Table** view with a live summary bar (**Accounts Pool**, **Active Account**, **Best Gemini**, **Best Claude**), instant search, status filters, and sorting. |
+| **Consolidated Gemini & Claude Bars** | Merges per-model variants into two clean quota rows (**Gemini** and **Claude**) with color-coded progress bars, effective percentages, reset countdowns, and full per-model breakdown on hover. |
 | **Zero-Downtime Hot Switch** | Injects credentials + fires `antigravity.handleAuthRefresh` IPC while preserving open tabs, terminals, and editor state (`hot` mode), with `safe` and `advanced` fallbacks. |
-| **Task-Aware Auto-Rotate** | Watches live `trajectorySummaries` state (`RUNNING` / `BUSY` / subagents). Never interrupts an active run—queues `Waiting for task` and switches immediately on `IDLE`. |
-| **Compact Active Models** | Filters to live `agentModelSorts` models and deduplicates `-low`, `-medium`, `-high`, `-xhigh` variants into clean per-model quota cards. |
-| **Auto-Rotate Relay Card** | Adjust auto-rotation settings, view live waiting/active status, see the last rotation event, and import backup account folders directly inside the Dashboard. |
+| **Optional Task-Aware Auto-Rotate** | Disabled by default (`antigravityRelay.autoRotateQuota: false`); when enabled in **Tools & Settings**, watches live `trajectorySummaries` (`RUNNING`/`BUSY`) and switches only on `IDLE`. |
 | **Local Token Analytics** | Incrementally scans local `~/.gemini/antigravity` logs with zero network overhead to chart gross vs. billed tokens, cache hit rates, and per-model usage. |
+
+---
+
+## Dashboard Preview
+
+<div align="center">
+  <p><strong>Unified Multi-Account Dashboard (Card Grid)</strong></p>
+  <img src="resources/dashboard-overview.png" alt="Antigravity Relay Unified Dashboard" width="900" />
+</div>
+
+<br />
+
+<div align="center">
+  <p><strong>Compact Multi-Account Table View</strong></p>
+  <img src="resources/dashboard-table.png" alt="Antigravity Relay Table View" width="900" />
+</div>
 
 ---
 
@@ -98,21 +114,21 @@ flowchart LR
 
 ## Key Features
 
-- **Dual-Window Status Bar & Dashboard**: Side-by-side 5-hour sliding and 7-day weekly progress bars across Card and List views, persisted locally for instant startup rendering.
-- **Anti-Crash & Anti-Bounce Guardrails**: Rate-limits backend subprocess restarts, enforces cooldowns between automatic rotations (`4m`) and exhausted/error candidates (`5m` / `15m`), and skips disabled accounts.
-- **Native Model Group Management**: Syncs official `quota_groups`, supports custom aliases, ordering, reference account selection, and ghost-group cleanup.
-- **Backup & Pool Import**: Supports browser OAuth, Refresh Token login, single/batch JSON export & import, and **Import Folder...** (`antigravityRelay.importAccountsFromFolder`) to merge saved account directories safely without overwriting existing accounts.
+- **Unified Gemini & Claude Quota Tracking**: Combines 5-hour sliding and 7-day weekly windows into clean **Gemini** and **Claude** pool bars across both **Dashboard** (card grid) and **Table** views, with full model-level details on hover.
+- **One-Click Best Account Switching**: The summary strip highlights **Best Gemini** and **Best Claude** across your pool so you can jump to the highest-quota account immediately.
+- **Collapsible Tools & Settings Drawer**: Keeps secondary actions (**Token Login**, **Batch Export/Import**, **Import Folder...**, **Model Grouping**, **Target Clients**, **Auto-refresh**, and optional **Auto-Rotate Relay**) neatly tucked away until needed.
+- **Anti-Crash & Anti-Bounce Guardrails**: Rate-limits backend subprocess restarts, enforces cooldowns between optional automatic rotations (`4m`) and exhausted/error candidates (`5m` / `15m`), and skips disabled accounts.
 - **Cross-Platform Diagnostics**: Windows, macOS, and Linux support with environment checks and rotating switch logs (`%TEMP%/agy_relay_switch_*.log`).
 
 ---
 
 ## Configuration
 
-Core settings can be edited directly in the **Dashboard → Auto-Rotate Relay** panel or in VS Code / Antigravity `settings.json`:
+Core settings can be edited directly in **Dashboard → Tools & Settings → Auto-Rotate Relay** or in VS Code / Antigravity `settings.json`:
 
 | Setting | Description | Default |
 | --- | --- | --- |
-| `antigravityRelay.autoRotateQuota` | Automatically hot-switch when active quota drops to or below threshold. | `true` |
+| `antigravityRelay.autoRotateQuota` | Automatically hot-switch when active quota drops to or below threshold. | `false` |
 | `antigravityRelay.autoRotateThreshold` | Percentage threshold (`0`–`50%`) that triggers auto-rotation. | `5` |
 | `antigravityRelay.autoRotateGroup` | Monitored model group (`auto`, `claude`, `gemini`). | `"auto"` |
 | `antigravityRelay.autoRotatePollSeconds` | Lightweight active-account poll interval in seconds (`15`–`300`). | `45` |
