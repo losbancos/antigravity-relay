@@ -104,12 +104,28 @@ class DashboardProvider {
             DashboardProvider._currentPanel._postState();
         }
     }
+    static postWarmupStatus(status) {
+        if (DashboardProvider._currentPanel) {
+            try {
+                DashboardProvider._currentPanel._panel.webview.postMessage({
+                    command: 'warmupStatus',
+                    status
+                });
+            }
+            catch (_) { }
+        }
+    }
     constructor(panel, extensionUri) {
         this._disposables = [];
         this._panel = panel;
         this._extensionUri = extensionUri;
         this._update();
         this._panel.onDidDispose(() => this.dispose(), null, this._disposables);
+        this._panel.onDidChangeViewState(e => {
+            if (e && e.webviewPanel && e.webviewPanel.visible) {
+                this._postState();
+            }
+        }, null, this._disposables);
         // Watch configuration changes and refresh UI
         vscode.workspace.onDidChangeConfiguration(e => {
             if (e.affectsConfiguration('antigravityRelay.targetClient') ||
@@ -254,6 +270,22 @@ class DashboardProvider {
                         await vscode.commands.executeCommand('antigravityRelay.importAccountsFromFolder');
                         this._update();
                         return;
+                    case 'startWarmupQueue':
+                        vscode.commands.executeCommand('antigravityRelay.warmup5hQueue').catch((err) => {
+                            console.error('[Relay] Warmup queue error:', err);
+                        });
+                        return;
+                    case 'stopWarmupQueue':
+                        await vscode.commands.executeCommand('antigravityRelay.stopWarmup5hQueue');
+                        return;
+                    case 'getWarmupStatus': {
+                        const wStatus = await this._getWarmupStatusSafe();
+                        this._panel.webview.postMessage({
+                            command: 'warmupStatus',
+                            status: wStatus
+                        });
+                        return;
+                    }
                     case 'saveAutoRotateConfig': {
                         const relayCfg = vscode.workspace.getConfiguration('antigravityRelay');
                         const enabled = Boolean(message.autoRotateQuota);
@@ -388,10 +420,21 @@ class DashboardProvider {
         }
         return fallback;
     }
+    async _getWarmupStatusSafe() {
+        try {
+            const status = await vscode.commands.executeCommand('antigravityRelay.getWarmupStatus');
+            if (status && typeof status === 'object') {
+                return status;
+            }
+        }
+        catch (_) { }
+        return { running: false, current: 0, total: 0, currentEmail: '', waitSeconds: 0, activated: 0, skipped: 0, errors: 0, lastMessage: '' };
+    }
     async _update() {
         const index = accountManager_1.AccountManager.loadIndex();
         const groupsConfig = modelGroupManager_1.ModelGroupManager.loadGroups();
         const autoRotateStatus = await this._getAutoRotateStatusSafe();
+        const warmupStatus = await this._getWarmupStatusSafe();
         // === Phase 1: Immediate render (using in-memory cache and disk snapshot without network requests) ===
         const accountsDataPhase1 = index.accounts.map(acc => {
             const fullAcc = accountManager_1.AccountManager.loadAccount(acc.id);
@@ -407,7 +450,7 @@ class DashboardProvider {
             };
         });
         // Render UI immediately (cached/snapshotted accounts show full cards right away)
-        this._panel.webview.html = this._getHtmlForWebview(accountsDataPhase1, groupsConfig, index.ui_state || {}, autoRotateStatus);
+        this._panel.webview.html = this._getHtmlForWebview(accountsDataPhase1, groupsConfig, index.ui_state || {}, autoRotateStatus, warmupStatus);
         // === Phase 2: Fetch latest quota for current account in background (if not in live cache) ===
         const currentAccPhase1 = accountsDataPhase1.find(acc => acc.isCurrent && acc.token);
         if (currentAccPhase1 && currentAccPhase1.token) {
@@ -434,6 +477,7 @@ class DashboardProvider {
     async _postState() {
         const index = accountManager_1.AccountManager.loadIndex();
         const autoRotateStatus = await this._getAutoRotateStatusSafe();
+        const warmupStatus = await this._getWarmupStatusSafe();
         const accountsData = index.accounts.map(acc => {
             const fullAcc = accountManager_1.AccountManager.loadAccount(acc.id);
             let quota = null;
@@ -449,10 +493,11 @@ class DashboardProvider {
         this._panel.webview.postMessage({
             command: 'updateAccounts',
             accounts: accountsData,
-            autoRotateStatus
+            autoRotateStatus,
+            warmupStatus
         });
     }
-    _getHtmlForWebview(accountsData, groupsConfig, uiState = {}, autoRotateStatus = null) {
+    _getHtmlForWebview(accountsData, groupsConfig, uiState = {}, autoRotateStatus = null, warmupStatus = null) {
         const accountsJson = JSON.stringify(accountsData);
         const groupsJson = JSON.stringify(groupsConfig);
         const translationsJson = JSON.stringify((0, i18n_1.getTranslations)());
@@ -462,6 +507,10 @@ class DashboardProvider {
             ? { ...this._getDefaultAutoRotateStatus(), ...autoRotateStatus }
             : this._getDefaultAutoRotateStatus();
         const autoRotateJson = JSON.stringify(arStatus).replace(/</g, '\\u003c');
+        const wStatus = warmupStatus && typeof warmupStatus === 'object'
+            ? warmupStatus
+            : { running: false, current: 0, total: 0, currentEmail: '', waitSeconds: 0, activated: 0, skipped: 0, errors: 0, lastMessage: '' };
+        const warmupJson = JSON.stringify(wStatus).replace(/</g, '\\u003c');
         const arHourlyCap = Number.isFinite(Number(arStatus.hourlyCap))
             ? Number(arStatus.hourlyCap)
             : (Number.isFinite(Number(arStatus.maxPerHour)) ? Number(arStatus.maxPerHour) : 6);
@@ -654,10 +703,10 @@ class DashboardProvider {
                         gap: 6px;
                     }
 
-                    /* Unified Summary Bar */
+                    /* Unified Summary Bar (Flat, Lightweight, Modern) */
                     .summary-strip {
                         display: grid;
-                        grid-template-columns: repeat(auto-fit, minmax(175px, 1fr));
+                        grid-template-columns: repeat(4, minmax(0, 1fr));
                         gap: 8px;
                         margin-bottom: 12px;
                     }
@@ -666,10 +715,10 @@ class DashboardProvider {
                         align-items: center;
                         justify-content: space-between;
                         gap: 8px;
-                        padding: 8px 12px;
+                        padding: 9px 11px;
                         background: var(--bg-card);
                         border: 1px solid var(--border-color);
-                        border-radius: 8px;
+                        border-radius: 7px;
                         min-width: 0;
                     }
                     .summary-chip-main {
@@ -700,14 +749,73 @@ class DashboardProvider {
                         overflow: hidden;
                         text-overflow: ellipsis;
                     }
+                    .summary-chip-hint {
+                        font-size: 10px;
+                        color: #eab308;
+                        white-space: nowrap;
+                        overflow: hidden;
+                        text-overflow: ellipsis;
+                    }
 
-                    /* Unified Multi-Account Card Grid */
+                    /* Quick Sort Pills & Warmup Controls */
+                    .sort-pills {
+                        display: inline-flex;
+                        align-items: center;
+                        gap: 4px;
+                        flex-wrap: wrap;
+                    }
+                    .sort-pill {
+                        min-height: 26px;
+                        padding: 3px 9px;
+                        font-size: 11px;
+                        font-weight: 500;
+                        border-radius: 6px;
+                        border: 1px solid var(--border-color);
+                        background: var(--vscode-button-secondaryBackground);
+                        color: var(--vscode-button-secondaryForeground);
+                        cursor: pointer;
+                    }
+                    .sort-pill:hover {
+                        border-color: var(--primary-blue);
+                    }
+                    .sort-pill.is-active {
+                        background: var(--vscode-button-background);
+                        color: var(--vscode-button-foreground);
+                        border-color: transparent;
+                    }
+                    #btnWarmupQueue.is-running {
+                        color: #8a3900;
+                        background: rgba(234, 179, 8, 0.16);
+                        border: 1px solid rgba(234, 179, 8, 0.5);
+                    }
+                    body.vscode-dark #btnWarmupQueue.is-running,
+                    body.vscode-high-contrast #btnWarmupQueue.is-running {
+                        color: #fde68a;
+                    }
+                    .warmup-status-strip {
+                        display: flex;
+                        align-items: center;
+                        justify-content: space-between;
+                        gap: 8px;
+                        margin: 6px 0 10px;
+                        padding: 7px 11px;
+                        border-radius: 6px;
+                        background: rgba(234, 179, 8, 0.10);
+                        border: 1px solid rgba(234, 179, 8, 0.35);
+                        color: var(--text-primary);
+                        font-size: 12px;
+                    }
+                    .warmup-status-strip[hidden] {
+                        display: none;
+                    }
+
+                    /* Unified Multi-Account Card Grid (Flat) */
                     #dashboardViewContainer {
                         display: block;
                     }
                     .account-grid {
                         display: grid;
-                        grid-template-columns: repeat(auto-fill, minmax(305px, 1fr));
+                        grid-template-columns: repeat(auto-fill, minmax(310px, 1fr));
                         gap: 10px;
                     }
                     .account-card {
@@ -715,21 +823,20 @@ class DashboardProvider {
                         flex-direction: column;
                         justify-content: space-between;
                         gap: 10px;
-                        padding: 12px 14px;
-                        border-radius: 10px;
+                        padding: 12px;
+                        border-radius: 8px;
                         background: var(--bg-card);
                         border: 1px solid var(--border-color);
-                        transition: border-color 0.2s ease, box-shadow 0.2s ease, transform 0.2s ease;
+                        transition: border-color 0.15s ease;
                         position: relative;
                         min-width: 0;
                     }
                     .account-card:hover {
-                        border-color: rgba(14, 165, 233, 0.55);
-                        box-shadow: 0 4px 16px rgba(0, 0, 0, 0.16);
+                        border-color: var(--primary-blue);
                     }
                     .account-card.current-account {
-                        border-color: rgba(74, 222, 128, 0.6);
-                        box-shadow: inset 0 2px 0 #4ade80, 0 2px 12px rgba(74, 222, 128, 0.08);
+                        border-color: var(--primary-teal);
+                        background: rgba(20, 184, 166, 0.055);
                     }
                     .account-card-head {
                         display: flex;
@@ -758,7 +865,7 @@ class DashboardProvider {
                     }
                     .account-card-email {
                         font-size: 13px;
-                        font-weight: 600;
+                        font-weight: 650;
                         color: var(--text-primary);
                         white-space: nowrap;
                         overflow: hidden;
@@ -781,7 +888,7 @@ class DashboardProvider {
                         font-size: 10px;
                         font-weight: 700;
                         padding: 2px 7px;
-                        border-radius: 999px;
+                        border-radius: 6px;
                         background: rgba(14, 165, 233, 0.14);
                         color: #38bdf8;
                         border: 1px solid rgba(56, 189, 248, 0.3);
@@ -801,70 +908,115 @@ class DashboardProvider {
                         font-size: 10px;
                         font-weight: 700;
                         padding: 2px 7px;
-                        border-radius: 999px;
-                        background: rgba(74, 222, 128, 0.16);
-                        color: #4ade80;
-                        border: 1px solid rgba(74, 222, 128, 0.4);
+                        border-radius: 6px;
+                        background: rgba(20, 184, 166, 0.16);
+                        color: #2dd4bf;
+                        border: 1px solid rgba(20, 184, 166, 0.4);
                     }
 
-                    /* Unified 2-Pool Quota Bars (Gemini & Claude) */
+                    /* Unified Flat 2-Pool Telemetry Bars */
                     .pool-list {
                         display: flex;
                         flex-direction: column;
                         gap: 9px;
-                        padding: 8px 10px;
-                        border-radius: 8px;
+                        padding: 9px 10px;
+                        border-radius: 7px;
                         background: var(--vscode-editor-background);
-                        border: 1px solid rgba(127, 127, 127, 0.16);
+                        border: 1px solid var(--border-color);
                     }
-                    .pool-row {
+                    .pool-block {
                         display: flex;
                         flex-direction: column;
                         gap: 4px;
                     }
-                    .pool-row-top {
-                        display: flex;
-                        justify-content: space-between;
-                        align-items: center;
-                        gap: 8px;
-                    }
-                    .pool-label {
+                    .pool-heading {
                         display: inline-flex;
                         align-items: center;
                         gap: 6px;
-                        font-size: 12px;
-                        font-weight: 600;
+                        font-size: 11px;
+                        font-weight: 650;
                         color: var(--text-primary);
                     }
-                    .pool-meta-right {
-                        display: inline-flex;
-                        align-items: center;
-                        gap: 8px;
+                    .pool-bars,
+                    .table-pool-bars {
+                        display: grid;
+                        gap: 4px;
+                        width: 100%;
                         min-width: 0;
                     }
-                    .pool-sub {
-                        font-size: 10px;
-                        color: var(--text-secondary);
+                    .pool-bar,
+                    .table-pool-bar {
+                        position: relative;
+                        display: flex;
+                        align-items: center;
+                        height: 22px;
+                        overflow: hidden;
+                        background: var(--vscode-input-background, var(--vscode-editor-background));
+                        border: 1px solid var(--border-color);
+                        border-radius: 6px;
+                        box-sizing: border-box;
+                    }
+                    .pool-bar.is-weekly-only,
+                    .table-pool-bar.is-weekly-only {
+                        height: 24px;
+                    }
+                    .pool-bar.is-idle-5h,
+                    .table-pool-bar.is-idle-5h {
+                        border-style: dashed;
+                    }
+                    .pool-bar-fill,
+                    .table-pool-bar-fill {
+                        position: absolute;
+                        inset: 0 auto 0 0;
+                        width: var(--fill-width, 0%);
+                        background: var(--fill-color, #4ade80);
+                        opacity: 0.24;
+                        transition: width 0.3s ease;
+                    }
+                    .pool-bar-text,
+                    .table-pool-bar-text {
+                        position: relative;
+                        z-index: 1;
+                        width: 100%;
+                        padding: 0 8px;
+                        overflow: hidden;
+                        color: var(--vscode-editor-foreground, var(--text-primary));
+                        font-size: 11px;
+                        font-weight: 600;
+                        font-variant-numeric: tabular-nums;
+                        line-height: 1;
+                        text-overflow: ellipsis;
                         white-space: nowrap;
                     }
-                    .pool-pct {
-                        font-family: 'Consolas', 'Courier New', monospace;
-                        font-size: 12px;
+                    .bar-pct {
                         font-weight: 700;
-                        min-width: 34px;
-                        text-align: right;
                     }
-                    .pool-bar-track {
-                        width: 100%;
-                        height: 7px;
-                        border-radius: 999px;
-                        background: rgba(127, 127, 127, 0.18);
-                        overflow: hidden;
+                    .bar-pct.pct-high {
+                        color: #4ade80;
                     }
-                    .pool-bar-fill {
-                        height: 100%;
-                        border-radius: 999px;
-                        transition: width 0.35s ease;
+                    .bar-pct.pct-mid {
+                        color: #fbbf24;
+                    }
+                    .bar-pct.pct-low {
+                        color: #f87171;
+                    }
+                    body.vscode-light .bar-pct.pct-high {
+                        color: #15803d;
+                    }
+                    body.vscode-light .bar-pct.pct-mid {
+                        color: #b45309;
+                    }
+                    body.vscode-light .bar-pct.pct-low {
+                        color: #dc2626;
+                    }
+                    .pool-no-data,
+                    .table-pool-no-data {
+                        padding: 4px 8px;
+                        color: var(--text-secondary);
+                        background: var(--vscode-input-background, var(--vscode-editor-background));
+                        border: 1px solid var(--border-color);
+                        border-radius: 6px;
+                        font-size: 11px;
                     }
                     .pool-empty-state {
                         display: flex;
@@ -872,7 +1024,7 @@ class DashboardProvider {
                         justify-content: space-between;
                         gap: 8px;
                         padding: 10px 12px;
-                        border-radius: 8px;
+                        border-radius: 7px;
                         background: var(--vscode-editor-background);
                         border: 1px dashed var(--border-color);
                         font-size: 11px;
@@ -896,38 +1048,16 @@ class DashboardProvider {
                         white-space: nowrap;
                     }
                     .table-pool-cell {
-                        display: flex;
-                        flex-direction: column;
-                        gap: 3px;
-                        min-width: 135px;
-                        max-width: 175px;
-                    }
-                    .table-pool-top {
-                        display: flex;
-                        align-items: center;
-                        gap: 6px;
-                    }
-                    .table-pool-bar {
-                        flex: 1;
-                        height: 6px;
-                        border-radius: 999px;
-                        background: rgba(127, 127, 127, 0.18);
-                        overflow: hidden;
-                    }
-                    .table-pool-pct {
-                        font-family: 'Consolas', 'Courier New', monospace;
-                        font-size: 11px;
-                        font-weight: 700;
-                        min-width: 32px;
-                        text-align: right;
-                    }
-                    .table-pool-sub {
-                        font-size: 10px;
-                        color: var(--text-secondary);
-                        white-space: nowrap;
+                        min-width: 175px;
+                        max-width: 225px;
                     }
                     .account-table tr.current-account td {
-                        background: rgba(74, 222, 128, 0.06);
+                        background: rgba(20, 184, 166, 0.055);
+                    }
+                    @media (max-width: 780px) {
+                        .summary-strip {
+                            grid-template-columns: repeat(2, minmax(0, 1fr));
+                        }
                     }
 
                     @keyframes fadeIn {
@@ -1886,16 +2016,24 @@ class DashboardProvider {
                                 <button type="button" class="filter-pill" id="filterLowBtn" onclick="setAccountFilter('low')">Low / 0%</button>
                             </div>
                             <select id="gridSortSelect" class="compact-select" onchange="onGridSortChange(this.value)">
-                                <option value="default">Sort: Default</option>
-                                <option value="gemini">Sort: Gemini ↓</option>
-                                <option value="claude">Sort: Claude ↓</option>
+                                <option value="wk_reset">Sort: WK Reset Soonest</option>
+                                <option value="gemini_5h">Sort: Quota 5H ↓</option>
+                                <option value="gemini_wk">Sort: Quota WK ↓</option>
+                                <option value="claude">Sort: Claude WK ↓</option>
                                 <option value="lastActive">Sort: Last Active</option>
                                 <option value="email">Sort: Email A-Z</option>
                             </select>
+                            <div class="sort-pills" aria-label="Quick quota sort">
+                                <button type="button" class="sort-pill" data-sort-key="wk_reset" onclick="setAccountSort('wk_reset')">WK Reset</button>
+                                <button type="button" class="sort-pill" data-sort-key="gemini_5h" onclick="setAccountSort('gemini_5h')">5H</button>
+                                <button type="button" class="sort-pill" data-sort-key="gemini_wk" onclick="setAccountSort('gemini_wk')">WK</button>
+                                <button type="button" class="sort-pill" data-sort-key="claude" onclick="setAccountSort('claude')">Claude</button>
+                            </div>
                         </div>
                         <div class="toolbar-right">
                             <button class="blue" onclick="addAccount()">+ ${(0, i18n_1.t)('addAccount')}</button>
                             <button class="secondary" onclick="refreshAll()">↻ ${(0, i18n_1.t)('refreshAll')}</button>
+                            <button class="secondary" id="btnWarmupQueue" onclick="toggleWarmupQueue()" title="Tự lọc tài khoản chưa chạy 5H và gửi 1 ping giãn cách an toàn để bật đếm 5H">🔥 Warmup 5H</button>
                             <button class="secondary" id="btnToggleTools" onclick="toggleToolsDrawer()">⚙ Tools & Settings</button>
                         </div>
                     </div>
@@ -1972,6 +2110,9 @@ class DashboardProvider {
                         </div>
                     </div>
                 </div>
+
+                <!-- Warmup Progress Strip -->
+                <div id="warmupStatusStrip" class="warmup-status-strip" role="status" aria-live="polite" hidden></div>
 
                 <!-- Summary Strip (shared across Dashboard & Table views) -->
                 <div class="summary-strip" id="summaryStrip"></div>
@@ -2264,10 +2405,46 @@ class DashboardProvider {
                     let groupsConfig = ${groupsJson};
                     let initialTargetClient = "${targetClientConfig}";
                     let autoRotateStatus = ${autoRotateJson};
+                    let warmupStatus = ${warmupJson};
                     let accountFilter = state.accountFilter || 'all';
                     let accountSearch = '';
-                    let gridSortKey = state.gridSortKey || 'default';
                     let toolsDrawerOpen = false;
+
+                    const SORT_SCHEMA_VERSION = 2;
+                    const SORT_KEYS = ['wk_reset', 'gemini_5h', 'gemini_wk', 'claude', 'lastActive', 'email', 'tier'];
+                    const DEFAULT_SORT_DIRECTIONS = {
+                        wk_reset: 'asc',
+                        gemini_5h: 'desc',
+                        gemini_wk: 'desc',
+                        claude: 'desc',
+                        lastActive: 'desc',
+                        email: 'asc',
+                        tier: 'asc'
+                    };
+
+                    function normalizeSortKey(val) {
+                        if (!val || val === 'default' || val === 'gemini') return 'wk_reset';
+                        return SORT_KEYS.indexOf(val) >= 0 ? val : 'wk_reset';
+                    }
+
+                    function normalizeSortOrder(val, key) {
+                        if (val === 'asc' || val === 'desc') return val;
+                        return DEFAULT_SORT_DIRECTIONS[key] || 'asc';
+                    }
+
+                    const rawSavedSortKey = state.sortSchemaVersion === SORT_SCHEMA_VERSION
+                        ? (state.accountSortKey || state.gridSortKey || state.listSortKey)
+                        : null;
+                    let accountSortKey = normalizeSortKey(rawSavedSortKey || (initialUiState.sortSchemaVersion === SORT_SCHEMA_VERSION ? initialUiState.listSortKey : 'wk_reset'));
+                    let accountSortOrder = normalizeSortOrder(
+                        state.sortSchemaVersion === SORT_SCHEMA_VERSION
+                            ? (state.accountSortOrder || state.listSortOrder)
+                            : (initialUiState.sortSchemaVersion === SORT_SCHEMA_VERSION ? initialUiState.listSortOrder : null),
+                        accountSortKey
+                    );
+                    let gridSortKey = accountSortKey;
+                    let listSortKey = accountSortKey;
+                    let listSortOrder = accountSortOrder;
 
                     function msg(key, ...args) {
                         let text = translations[key] || key;
@@ -2277,8 +2454,32 @@ class DashboardProvider {
                         return text;
                     }
 
-                    let listSortKey = state.listSortKey || initialUiState.listSortKey || 'default';
-                    let listSortOrder = state.listSortOrder || initialUiState.listSortOrder || 'asc';
+                    function saveSortState(persistToHost) {
+                        gridSortKey = accountSortKey;
+                        listSortKey = accountSortKey;
+                        listSortOrder = accountSortOrder;
+                        vscode.setState({
+                            ...vscode.getState(),
+                            sortSchemaVersion: SORT_SCHEMA_VERSION,
+                            accountSortKey,
+                            accountSortOrder,
+                            gridSortKey,
+                            listSortKey,
+                            listSortOrder,
+                            currentView
+                        });
+                        if (persistToHost) {
+                            vscode.postMessage({
+                                command: 'updateUiState',
+                                state: {
+                                    currentView,
+                                    sortSchemaVersion: SORT_SCHEMA_VERSION,
+                                    listSortKey,
+                                    listSortOrder
+                                }
+                            });
+                        }
+                    }
 
                     function toggleToolsDrawer() {
                         toolsDrawerOpen = !toolsDrawerOpen;
@@ -2306,22 +2507,85 @@ class DashboardProvider {
                         if (currentView === 'list') renderListView();
                     }
 
-                    function onGridSortChange(val) {
-                        gridSortKey = val || 'default';
-                        vscode.setState({ ...vscode.getState(), gridSortKey });
+                    function setAccountSort(key, order) {
+                        accountSortKey = normalizeSortKey(key);
+                        accountSortOrder = normalizeSortOrder(order, accountSortKey);
+                        saveSortState(true);
                         render();
+                        if (currentView === 'list') renderListView();
                     }
 
-                    function setListSort(key) {
-                        if (listSortKey === key) {
-                            listSortOrder = listSortOrder === 'asc' ? 'desc' : 'asc';
+                    function onGridSortChange(val) {
+                        setAccountSort(val);
+                    }
+
+                    function setListSort(headerKey) {
+                        let key = headerKey;
+                        if (headerKey === 'gemini') {
+                            key = accountSortKey === 'gemini_wk' ? 'gemini_wk' : 'gemini_5h';
                         } else {
-                            listSortKey = key;
-                            listSortOrder = (key === 'gemini' || key === 'claude' || key === 'lastActive') ? 'desc' : 'asc';
+                            key = normalizeSortKey(headerKey);
                         }
-                        vscode.setState({ ...vscode.getState(), listSortKey, listSortOrder, currentView });
-                        vscode.postMessage({ command: 'updateUiState', state: { currentView, listSortKey, listSortOrder } });
-                        renderListView();
+                        const nextOrder = accountSortKey === key
+                            ? (accountSortOrder === 'asc' ? 'desc' : 'asc')
+                            : (DEFAULT_SORT_DIRECTIONS[key] || 'asc');
+                        setAccountSort(key, nextOrder);
+                    }
+
+                    function renderWarmupStatus(status) {
+                        if (status && typeof status === 'object') {
+                            warmupStatus = status;
+                        }
+                        const st = warmupStatus || {};
+                        const running = Boolean(st.running);
+                        const hCount = Number(st.hourlyCount || 0);
+                        const hLim = Number(st.hourlyLimit || 4);
+                        const dCount = Number(st.dailyCount || 0);
+                        const dLim = Number(st.dailyLimit || 10);
+                        const cdSec = Number(st.cooldownRemainingSec || 0);
+                        const guardTag = hCount + '/' + hLim + 'h · ' + dCount + '/' + dLim + 'd';
+                        const btn = document.getElementById('btnWarmupQueue');
+                        const strip = document.getElementById('warmupStatusStrip');
+                        if (btn) {
+                            btn.classList.toggle('is-running', running);
+                            if (running) {
+                                const cur = Number(st.current || 0);
+                                const tot = Number(st.total || 0);
+                                const wait = Number(st.waitSeconds || 0);
+                                btn.textContent = '⏹ Stop Warmup (' + cur + '/' + tot + (wait > 0 ? ' · ' + wait + 's' : '') + ')';
+                                btn.title = 'Dừng hàng đợi Warmup 5H · An toàn: ' + guardTag;
+                            } else if (cdSec > 0) {
+                                const cdMin = Math.ceil(cdSec / 60);
+                                btn.textContent = '🛡 Warmup Pause (' + cdMin + 'm)';
+                                btn.title = 'Bộ đếm chống gắn cờ đang tạm nghỉ ' + cdMin + ' phút · ' + guardTag;
+                            } else {
+                                btn.textContent = '🔥 Warmup 5H (' + guardTag + ')';
+                                btn.title = 'Tự lọc acc chưa có 5H và kích hoạt giãn cách 25-42s · Giới hạn an toàn: ' + guardTag;
+                            }
+                        }
+                        if (strip) {
+                            const hasMsg = Boolean(st.lastMessage);
+                            strip.hidden = !(running || hasMsg || cdSec > 0);
+                            if (running) {
+                                const cur = Number(st.current || 0);
+                                const tot = Number(st.total || 0);
+                                const wait = Number(st.waitSeconds || 0);
+                                const emailTxt = st.currentEmail ? (' · ' + st.currentEmail) : '';
+                                const waitTxt = wait > 0 ? (' · đợi giãn cách ' + wait + 's') : ' · đang xử lý...';
+                                strip.innerHTML = '<span>🔥 <b>Warmup:</b> ' + cur + '/' + tot + escapeHtml(emailTxt) + escapeHtml(waitTxt) + '</span>' +
+                                    '<span style="color:var(--text-secondary);">Bật: ' + Number(st.activated || 0) + ' · Đã có 5H: ' + Number(st.skippedActive5h || 0) + ' · 🛡 ' + escapeHtml(guardTag) + '</span>';
+                            } else if (hasMsg || cdSec > 0) {
+                                const infoText = st.lastMessage || ('Bộ đếm an toàn đang tạm khóa ' + Math.ceil(cdSec / 60) + ' phút.');
+                                strip.innerHTML = '<span>🛡 <b>Warmup 5H:</b> ' + escapeHtml(infoText) + '</span>' +
+                                    '<span style="color:var(--text-secondary);">An toàn: ' + escapeHtml(guardTag) + '</span>';
+                            }
+                        }
+                    }
+
+                    function toggleWarmupQueue() {
+                        vscode.postMessage({
+                            command: (warmupStatus && warmupStatus.running) ? 'stopWarmupQueue' : 'startWarmupQueue'
+                        });
                     }
 
                     // Update refresh interval
@@ -2434,8 +2698,13 @@ class DashboardProvider {
                             if (message.autoRotateStatus) {
                                 renderAutoRotateStatus(message.autoRotateStatus);
                             }
+                            if (message.warmupStatus) {
+                                renderWarmupStatus(message.warmupStatus);
+                            }
                             render();
                             renderListView();
+                        } else if (message.command === 'warmupStatus') {
+                            renderWarmupStatus(message.status || message.warmupStatus || message);
                         } else if (message.command === 'tokenStatsData') {
                             renderTokenStats(message.data);
                         } else if (message.command === 'switchAck') {
@@ -2453,6 +2722,7 @@ class DashboardProvider {
                         targetClientSelect.value = initialTargetClient;
                     }
                     renderAutoRotateStatus(autoRotateStatus);
+                    renderWarmupStatus(warmupStatus);
 
                     function switchView(view) {
                         currentView = (view === 'list' || view === 'token') ? view : 'dashboard';
@@ -3218,11 +3488,26 @@ class DashboardProvider {
                         return { text: h + 'h' + String(m).padStart(2, '0') + 'm', overdue: false };
                     }
 
+                    function parseResetMs(value) {
+                        if (value === null || value === undefined || value === '') return 0;
+                        let parsed = NaN;
+                        if (typeof value === 'number') {
+                            parsed = value;
+                        } else {
+                            const s = String(value).trim();
+                            if (!s) return 0;
+                            parsed = /^[0-9]+$/.test(s) ? Number(s) : Date.parse(s);
+                        }
+                        if (!Number.isFinite(parsed) || parsed <= 0) return 0;
+                        return parsed < 100000000000 ? parsed * 1000 : parsed;
+                    }
+
                     function extractPoolFromQuota(acc, poolType) {
                         if (!acc || !acc.quota || acc.quota.is_error || acc.quota.is_forbidden) return null;
                         const isGemini = poolType === 'gemini';
                         let pct5h = null;
                         let reset5hRaw = '';
+                        let is5hIdle = false;
                         let pctWeekly = null;
                         let resetWeeklyRaw = '';
 
@@ -3253,11 +3538,17 @@ class DashboardProvider {
                                     return w.includes('week') || bid.includes('week');
                                 });
                                 if (b5h && typeof b5h.percentage === 'number') {
-                                    pct5h = b5h.percentage;
+                                    pct5h = Math.max(0, Math.min(100, Math.round(b5h.percentage)));
                                     reset5hRaw = b5h.resetTimeRaw || b5h.resetTime || '';
+                                    const desc = String(b5h.description || '').toLowerCase();
+                                    const startedByDesc = desc.includes('used some') || desc.includes('hit your');
+                                    const startedByFrac = typeof b5h.remainingFraction === 'number'
+                                        ? b5h.remainingFraction < 0.999999
+                                        : pct5h < 100;
+                                    is5hIdle = !(startedByDesc || startedByFrac);
                                 }
                                 if (bW && typeof bW.percentage === 'number') {
-                                    pctWeekly = bW.percentage;
+                                    pctWeekly = Math.max(0, Math.min(100, Math.round(bW.percentage)));
                                     resetWeeklyRaw = bW.resetTimeRaw || bW.resetTime || '';
                                 }
                             }
@@ -3275,7 +3566,7 @@ class DashboardProvider {
                             if (m5.length > 0) {
                                 let minM5 = m5[0];
                                 m5.forEach(m => { if (m.percentage < minM5.percentage) minM5 = m; });
-                                pct5h = minM5.percentage;
+                                pct5h = Math.max(0, Math.min(100, Math.round(minM5.percentage)));
                                 reset5hRaw = minM5.reset_time_raw || minM5.reset_time || '';
                             }
                             let minMW = matchedModels[0];
@@ -3286,7 +3577,7 @@ class DashboardProvider {
                             });
                             const wkVal = minMW.weekly_percentage !== undefined ? minMW.weekly_percentage : minMW.percentage;
                             if (typeof wkVal === 'number') {
-                                pctWeekly = wkVal;
+                                pctWeekly = Math.max(0, Math.min(100, Math.round(wkVal)));
                                 resetWeeklyRaw = minMW.weekly_reset_time_raw || minMW.weekly_reset_time || (!minMW.has_5h ? (minMW.reset_time_raw || minMW.reset_time || '') : '');
                             }
                         }
@@ -3296,54 +3587,70 @@ class DashboardProvider {
                         const eff = (pct5h !== null && pctWeekly !== null)
                             ? Math.min(pct5h, pctWeekly)
                             : (pct5h !== null ? pct5h : pctWeekly);
-                        const pct = Math.max(0, Math.min(100, Math.round(eff)));
+                        const effPct = Math.max(0, Math.min(100, Math.round(eff)));
+                        const displayPct = pct5h !== null ? pct5h : pctWeekly;
+
+                        const reset5hInfo = pct5h !== null ? formatShortCountdown(reset5hRaw) : { text: '-', overdue: false };
+                        const resetWeeklyInfo = pctWeekly !== null ? formatShortCountdown(resetWeeklyRaw) : { text: '-', overdue: false };
+                        const reset5hAtMs = pct5h !== null ? parseResetMs(reset5hRaw) : 0;
+                        const resetWeeklyAtMs = pctWeekly !== null ? parseResetMs(resetWeeklyRaw) : 0;
 
                         const limitBy5h = pct5h !== null && (pctWeekly === null || pct5h <= pctWeekly);
-                        const limitResetRaw = limitBy5h ? (reset5hRaw || resetWeeklyRaw) : (resetWeeklyRaw || reset5hRaw);
-                        const resetInfo = formatShortCountdown(limitResetRaw);
+                        const limitResetInfo = limitBy5h ? reset5hInfo : resetWeeklyInfo;
 
                         let subText = '';
                         if (pct5h !== null && pctWeekly !== null) {
-                            subText = '5H ' + Math.round(pct5h) + '% · Wk ' + Math.round(pctWeekly) + '%';
+                            subText = '5H ' + pct5h + '% (' + reset5hInfo.text + ') · WK ' + pctWeekly + '% (' + resetWeeklyInfo.text + ')';
                         } else if (pctWeekly !== null) {
-                            subText = 'Wk ' + Math.round(pctWeekly) + '%';
+                            subText = 'WK ' + pctWeekly + '% (' + resetWeeklyInfo.text + ')';
                         } else {
-                            subText = '5H ' + Math.round(pct5h) + '%';
-                        }
-                        if (resetInfo.text && resetInfo.text !== '-') {
-                            subText += ' · ↻ ' + resetInfo.text;
-                        }
-
-                        let tooltip = '';
-                        if (matchedModels.length > 0) {
-                            const rows = matchedModels.map(m => {
-                                const wP = m.weekly_percentage !== undefined ? m.weekly_percentage : m.percentage;
-                                const eP = m.has_5h ? Math.min(m.percentage, wP) : wP;
-                                const dot = eP > 50 ? '🟢' : (eP > 20 ? '🟡' : '🔴');
-                                const rW = formatShortCountdown(m.weekly_reset_time_raw || m.weekly_reset_time || (!m.has_5h ? m.reset_time_raw : ''));
-                                let line = dot + ' ' + escapeHtml(m.name) + ': ';
-                                if (m.has_5h) {
-                                    const r5 = formatShortCountdown(m.reset_time_raw || m.reset_time);
-                                    line += '5H ' + Math.round(m.percentage) + '% (' + r5.text + ') · ';
-                                }
-                                line += 'Wk ' + Math.round(wP) + '% (' + rW.text + ')';
-                                return line;
-                            });
-                            tooltip = rows.join(String.fromCharCode(10));
-                        } else {
-                            tooltip = (isGemini ? 'Gemini' : 'Claude') + ': ' + pct + '% (' + subText + ')';
+                            subText = '5H ' + pct5h + '% (' + reset5hInfo.text + ')';
                         }
 
                         return {
-                            pct: pct,
-                            pct5h: pct5h !== null ? Math.round(pct5h) : null,
-                            pctWeekly: pctWeekly !== null ? Math.round(pctWeekly) : null,
-                            resetText: resetInfo.text,
-                            isOverdue: resetInfo.overdue,
+                            pct: effPct,
+                            effPct: effPct,
+                            displayPct: displayPct,
+                            pct5h: pct5h,
+                            is5hIdle: is5hIdle,
+                            reset5hText: reset5hInfo.text,
+                            reset5hAtMs: reset5hAtMs,
+                            pctWeekly: pctWeekly,
+                            resetWeeklyText: resetWeeklyInfo.text,
+                            resetWeeklyAtMs: resetWeeklyAtMs,
+                            resetText: limitResetInfo.text,
+                            isOverdue: limitResetInfo.overdue,
                             subText: subText,
-                            tooltip: tooltip,
-                            color: getQuotaColor(pct)
+                            color: getQuotaColor(displayPct !== null ? displayPct : effPct)
                         };
+                    }
+
+                    function quotaDot(pct) {
+                        if (pct === null || pct === undefined) return '⚪';
+                        return pct > 50 ? '🟢' : (pct > 20 ? '🟡' : '🔴');
+                    }
+
+                    function tooltipPoolLine(label, pool, isGemini) {
+                        if (!pool || (pool.pct5h === null && pool.pctWeekly === null)) {
+                            return '⚪ ' + label + '  No data';
+                        }
+                        const dotPct = pool.displayPct !== null ? pool.displayPct : pool.effPct;
+                        const parts = [];
+                        if (pool.pct5h !== null) {
+                            parts.push('5H ' + pool.pct5h + '% (' + (pool.is5hIdle ? 'Chưa bật' : pool.reset5hText) + ')');
+                        } else if (isGemini) {
+                            parts.push('5H Idle');
+                        }
+                        if (pool.pctWeekly !== null) {
+                            parts.push('WK ' + pool.pctWeekly + '% (' + pool.resetWeeklyText + ')');
+                        }
+                        return quotaDot(dotPct) + ' ' + label + '  ' + parts.join(' · ');
+                    }
+
+                    function buildUnifiedTooltip(uq) {
+                        return tooltipPoolLine('Gemini', uq && uq.gemini, true) +
+                            String.fromCharCode(10) +
+                            tooltipPoolLine('Claude', uq && uq.claude, false);
                     }
 
                     function getUnifiedQuotas(acc) {
@@ -3395,33 +3702,104 @@ class DashboardProvider {
                         return true;
                     }
 
+                    function weeklySortSource(uq) {
+                        if (!uq) return null;
+                        if (uq.gemini && uq.gemini.pctWeekly !== null) return uq.gemini;
+                        if (uq.claude && uq.claude.pctWeekly !== null) return uq.claude;
+                        return null;
+                    }
+
+                    function weeklySortRank(uq) {
+                        const src = weeklySortSource(uq);
+                        if (!src || src.pctWeekly === null) return 2;
+                        return src.pctWeekly > 0 ? 0 : 1;
+                    }
+
+                    function compareNullableNumbers(a, b, dir) {
+                        const aMissing = a === null || a === undefined || !Number.isFinite(a);
+                        const bMissing = b === null || b === undefined || !Number.isFinite(b);
+                        if (aMissing && bMissing) return 0;
+                        if (aMissing) return 1;
+                        if (bMissing) return -1;
+                        return (a - b) * dir;
+                    }
+
                     function sortAccountList(list, sortKey, sortOrder) {
                         const out = [...list];
-                        if (!sortKey || sortKey === 'default') return out;
-                        const dir = sortOrder === 'asc' ? 1 : -1;
+                        const key = normalizeSortKey(sortKey);
+                        const order = normalizeSortOrder(sortOrder, key);
+                        const dir = order === 'asc' ? 1 : -1;
+
                         out.sort((a, b) => {
-                            if (sortKey === 'email') {
-                                return a.email.toLowerCase().localeCompare(b.email.toLowerCase()) * dir;
-                            }
-                            if (sortKey === 'tier') {
+                            const uqA = getUnifiedQuotas(a);
+                            const uqB = getUnifiedQuotas(b);
+                            let res = 0;
+
+                            if (key === 'wk_reset') {
+                                res = weeklySortRank(uqA) - weeklySortRank(uqB);
+                                if (res === 0) {
+                                    const sA = weeklySortSource(uqA);
+                                    const sB = weeklySortSource(uqB);
+                                    const tA = (sA && sA.resetWeeklyAtMs > 0) ? sA.resetWeeklyAtMs : null;
+                                    const tB = (sB && sB.resetWeeklyAtMs > 0) ? sB.resetWeeklyAtMs : null;
+                                    res = compareNullableNumbers(tA, tB, dir);
+                                }
+                                if (res === 0) {
+                                    const wA = weeklySortSource(uqA) ? weeklySortSource(uqA).pctWeekly : null;
+                                    const wB = weeklySortSource(uqB) ? weeklySortSource(uqB).pctWeekly : null;
+                                    res = compareNullableNumbers(wA, wB, -1);
+                                }
+                            } else if (key === 'gemini_5h') {
+                                const vA = uqA.gemini ? uqA.gemini.pct5h : null;
+                                const vB = uqB.gemini ? uqB.gemini.pct5h : null;
+                                res = compareNullableNumbers(vA, vB, dir);
+                            } else if (key === 'gemini_wk') {
+                                const vA = uqA.gemini ? uqA.gemini.pctWeekly : null;
+                                const vB = uqB.gemini ? uqB.gemini.pctWeekly : null;
+                                res = compareNullableNumbers(vA, vB, dir);
+                            } else if (key === 'claude') {
+                                const vA = uqA.claude ? uqA.claude.pctWeekly : null;
+                                const vB = uqB.claude ? uqB.claude.pctWeekly : null;
+                                res = compareNullableNumbers(vA, vB, dir);
+                            } else if (key === 'lastActive') {
+                                res = compareNullableNumbers(a.last_used || 0, b.last_used || 0, dir);
+                            } else if (key === 'tier') {
                                 const tA = (a.quota && a.quota.tier) ? String(a.quota.tier) : '';
                                 const tB = (b.quota && b.quota.tier) ? String(b.quota.tier) : '';
-                                return tA.localeCompare(tB) * dir;
+                                res = tA.localeCompare(tB) * dir;
+                            } else if (key === 'email') {
+                                res = String(a.email || '').toLowerCase().localeCompare(String(b.email || '').toLowerCase()) * dir;
                             }
-                            if (sortKey === 'lastActive') {
-                                return ((a.last_used || 0) - (b.last_used || 0)) * dir;
-                            }
-                            if (sortKey === 'gemini' || sortKey === 'claude') {
-                                const qA = getUnifiedQuotas(a)[sortKey];
-                                const qB = getUnifiedQuotas(b)[sortKey];
-                                const vA = qA ? qA.pct : -1;
-                                const vB = qB ? qB.pct : -1;
-                                if (vA !== vB) return (vA - vB) * dir;
-                                return a.email.toLowerCase().localeCompare(b.email.toLowerCase());
-                            }
-                            return 0;
+
+                            if (res !== 0) return res;
+                            return String(a.email || '').toLowerCase().localeCompare(String(b.email || '').toLowerCase());
                         });
                         return out;
+                    }
+
+                    function updateSortControls() {
+                        const select = document.getElementById('gridSortSelect');
+                        if (select) {
+                            const hasOpt = Array.from(select.options || []).some(o => o.value === accountSortKey);
+                            select.value = hasOpt ? accountSortKey : 'wk_reset';
+                        }
+                        document.querySelectorAll('.sort-pill[data-sort-key]').forEach(btn => {
+                            btn.classList.toggle('is-active', btn.getAttribute('data-sort-key') === accountSortKey);
+                        });
+                        ['email', 'tier', 'gemini', 'claude', 'lastActive'].forEach(col => {
+                            const icon = document.getElementById('sort-icon-' + col);
+                            if (!icon) return;
+                            const isActive = col === 'gemini'
+                                ? (accountSortKey === 'gemini_5h' || accountSortKey === 'gemini_wk')
+                                : (accountSortKey === col);
+                            if (isActive) {
+                                icon.innerHTML = accountSortOrder === 'asc' ? '▲' : '▼';
+                                icon.style.opacity = '1';
+                            } else {
+                                icon.innerHTML = '↕';
+                                icon.style.opacity = '0.35';
+                            }
+                        });
                     }
 
                     function renderSummaryBar() {
@@ -3433,9 +3811,11 @@ class DashboardProvider {
                         if (!strip) return;
 
                         let readyCount = 0;
+                        let expiringCount = 0;
                         let currentAcc = null;
                         let bestGemini = null;
                         let bestClaude = null;
+                        const nowMs = Date.now();
 
                         accounts.forEach(acc => {
                             if (acc.isCurrent) currentAcc = acc;
@@ -3443,11 +3823,17 @@ class DashboardProvider {
                             if (uq.state === 'ready') {
                                 const maxP = Math.max(uq.gemini ? uq.gemini.pct : 0, uq.claude ? uq.claude.pct : 0);
                                 if (maxP > 5) readyCount++;
-                                if (uq.gemini && (!bestGemini || uq.gemini.pct > bestGemini.pct || (uq.gemini.pct === bestGemini.pct && acc.isCurrent))) {
-                                    bestGemini = { acc: acc, pct: uq.gemini.pct };
+                                const gVal = uq.gemini ? uq.gemini.displayPct : null;
+                                if (gVal !== null && (!bestGemini || gVal > bestGemini.pct || (gVal === bestGemini.pct && acc.isCurrent))) {
+                                    bestGemini = { acc: acc, pct: gVal };
                                 }
-                                if (uq.claude && (!bestClaude || uq.claude.pct > bestClaude.pct || (uq.claude.pct === bestClaude.pct && acc.isCurrent))) {
-                                    bestClaude = { acc: acc, pct: uq.claude.pct };
+                                const cVal = uq.claude ? uq.claude.pctWeekly : null;
+                                if (cVal !== null && (!bestClaude || cVal > bestClaude.pct || (cVal === bestClaude.pct && acc.isCurrent))) {
+                                    bestClaude = { acc: acc, pct: cVal };
+                                }
+                                const wkSrc = weeklySortSource(uq);
+                                if (wkSrc && wkSrc.pctWeekly > 0 && wkSrc.resetWeeklyAtMs > nowMs && wkSrc.resetWeeklyAtMs <= nowMs + 86400000) {
+                                    expiringCount++;
                                 }
                             }
                         });
@@ -3472,12 +3858,16 @@ class DashboardProvider {
                             ? '<button class="teal" style="padding:3px 8px;font-size:10px;" data-id="' + escapeHtml(bestClaude.acc.id) + '" data-email="' + escapeHtml(bestClaude.acc.email) + '" onclick="switchAccount(this.dataset.id, this.dataset.email)">Switch</button>'
                             : '';
 
+                        const poolSubHtml = expiringCount > 0
+                            ? '<div class="summary-chip-hint">⏰ ' + expiringCount + ' WK sắp reset (&lt;24h)</div>'
+                            : '<div class="summary-chip-sub">Gemini &amp; Claude unified</div>';
+
                         strip.innerHTML =
                             '<div class="summary-chip">' +
                                 '<div class="summary-chip-main">' +
                                     '<span class="summary-chip-label">Accounts Pool</span>' +
-                                    '<div class="summary-chip-value">' + accounts.length + ' total · <span style="color:#4ade80;">' + readyCount + ' ready</span></div>' +
-                                    '<div class="summary-chip-sub">Gemini &amp; Claude unified</div>' +
+                                    '<div class="summary-chip-value">' + accounts.length + ' total · <span style="color:#22c55e;">' + readyCount + ' ready</span></div>' +
+                                    poolSubHtml +
                                 '</div>' +
                             '</div>' +
                             '<div class="summary-chip">' +
@@ -3490,45 +3880,61 @@ class DashboardProvider {
                             '</div>' +
                             '<div class="summary-chip">' +
                                 '<div class="summary-chip-main">' +
-                                    '<span class="summary-chip-label">Best Gemini</span>' +
+                                    '<span class="summary-chip-label">Best Gemini (5H)</span>' +
                                     bestGHtml +
                                 '</div>' +
                                 bestGBtn +
                             '</div>' +
                             '<div class="summary-chip">' +
                                 '<div class="summary-chip-main">' +
-                                    '<span class="summary-chip-label">Best Claude</span>' +
+                                    '<span class="summary-chip-label">Best Claude (WK)</span>' +
                                     bestCHtml +
                                 '</div>' +
                                 bestCBtn +
                             '</div>';
                     }
 
-                    function renderPoolRowHtml(label, iconSvg, pool) {
-                        if (!pool) {
-                            return '<div class="pool-row">' +
-                                '<div class="pool-row-top">' +
-                                    '<span class="pool-label">' + iconSvg + '<span>' + label + '</span></span>' +
-                                    '<span class="pool-pct" style="color:var(--text-secondary);opacity:0.5;">-</span>' +
-                                '</div>' +
-                                '<div class="pool-bar-track"><div class="pool-bar-fill" style="width:0%;"></div></div>' +
-                            '</div>';
-                        }
-                        return '<div class="pool-row" data-tooltip="' + escapeHtml(pool.tooltip) + '" onmouseenter="showCustomTooltip(event, this)" onmouseleave="hideCustomTooltip()" onmousemove="moveCustomTooltip(event)">' +
-                            '<div class="pool-row-top">' +
-                                '<span class="pool-label">' + iconSvg + '<span>' + label + '</span></span>' +
-                                '<span class="pool-meta-right">' +
-                                    '<span class="pool-sub">' + escapeHtml(pool.subText) + '</span>' +
-                                    '<span class="pool-pct" style="color:' + pool.color + ';">' + pool.pct + '%</span>' +
-                                '</span>' +
-                            '</div>' +
-                            '<div class="pool-bar-track">' +
-                                '<div class="pool-bar-fill" style="width:' + pool.pct + '%; background:' + pool.color + ';"></div>' +
-                            '</div>' +
+                    function renderQuotaBarHtml(label, pct, resetText, weeklyOnly, isTable, isIdle) {
+                        const prefix = isTable ? 'table-pool-' : 'pool-';
+                        const fillColor = getQuotaColor(pct);
+                        const safePct = Math.max(0, Math.min(100, Math.round(pct)));
+                        const pctClass = safePct > 50 ? 'pct-high' : (safePct > 20 ? 'pct-mid' : 'pct-low');
+                        const tailText = isIdle ? 'Chưa bật' : (resetText || '-');
+                        return '<div class="' + prefix + 'bar' + (weeklyOnly ? ' is-weekly-only' : '') + (isIdle ? ' is-idle-5h' : '') + '" style="--fill-width:' + safePct + '%;--fill-color:' + fillColor + ';">' +
+                            '<span class="' + prefix + 'bar-fill" aria-hidden="true"></span>' +
+                            '<span class="' + prefix + 'bar-text">' +
+                                escapeHtml(label + ' / ') +
+                                '<span class="bar-pct ' + pctClass + '">' + safePct + '%</span>' +
+                                escapeHtml(' / ' + tailText) +
+                            '</span>' +
                         '</div>';
                     }
 
-                    function renderTablePoolCellHtml(pool, qState, errText) {
+                    function renderPoolContentsHtml(pool, isTable) {
+                        const prefix = isTable ? 'table-pool-' : 'pool-';
+                        if (!pool || (pool.pct5h === null && pool.pctWeekly === null)) {
+                            return '<div class="' + prefix + 'no-data">No quota data</div>';
+                        }
+                        const bars = [];
+                        const weeklyOnly = pool.pct5h === null;
+                        if (pool.pct5h !== null) {
+                            bars.push(renderQuotaBarHtml('5H', pool.pct5h, pool.reset5hText, false, isTable, Boolean(pool.is5hIdle)));
+                        }
+                        if (pool.pctWeekly !== null) {
+                            bars.push(renderQuotaBarHtml('WK', pool.pctWeekly, pool.resetWeeklyText, weeklyOnly, isTable, false));
+                        }
+                        return '<div class="' + prefix + 'bars">' + bars.join('') + '</div>';
+                    }
+
+                    function renderPoolRowHtml(label, iconSvg, pool, tooltip) {
+                        const tipAttr = tooltip ? (' data-tooltip="' + escapeHtml(tooltip) + '" onmouseenter="showCustomTooltip(event, this)" onmouseleave="hideCustomTooltip()" onmousemove="moveCustomTooltip(event)"') : '';
+                        return '<div class="pool-block"' + tipAttr + '>' +
+                            '<div class="pool-heading">' + iconSvg + '<span>' + escapeHtml(label) + '</span></div>' +
+                            renderPoolContentsHtml(pool, false) +
+                        '</div>';
+                    }
+
+                    function renderTablePoolCellHtml(pool, qState, errText, tooltip) {
                         if (qState === 'forbidden') {
                             return '<span style="color:#f87171;font-size:11px;">🚫 403</span>';
                         }
@@ -3541,17 +3947,15 @@ class DashboardProvider {
                         if (!pool) {
                             return '<span style="opacity:0.4;font-size:11px;">-</span>';
                         }
-                        return '<div class="table-pool-cell" data-tooltip="' + escapeHtml(pool.tooltip) + '" onmouseenter="showCustomTooltip(event, this)" onmouseleave="hideCustomTooltip()" onmousemove="moveCustomTooltip(event)">' +
-                            '<div class="table-pool-top">' +
-                                '<div class="table-pool-bar"><div class="pool-bar-fill" style="width:' + pool.pct + '%;background:' + pool.color + ';"></div></div>' +
-                                '<span class="table-pool-pct" style="color:' + pool.color + ';">' + pool.pct + '%</span>' +
-                            '</div>' +
-                            '<div class="table-pool-sub">' + escapeHtml(pool.subText) + '</div>' +
+                        const tipAttr = tooltip ? (' data-tooltip="' + escapeHtml(tooltip) + '" onmouseenter="showCustomTooltip(event, this)" onmouseleave="hideCustomTooltip()" onmousemove="moveCustomTooltip(event)"') : '';
+                        return '<div class="table-pool-cell"' + tipAttr + '>' +
+                            renderPoolContentsHtml(pool, true) +
                         '</div>';
                     }
 
                     function renderListView() {
                         renderSummaryBar();
+                        updateSortControls();
                         const tbody = document.getElementById('accountTableBody');
                         if (!tbody) return;
                         tbody.innerHTML = '';
@@ -3562,25 +3966,12 @@ class DashboardProvider {
                             listHeader.innerHTML = '# <span style="font-size:10px;opacity:0.6;font-weight:normal;">(' + filtered.length + ')</span>';
                         }
 
-                        ['email', 'tier', 'gemini', 'claude', 'lastActive'].forEach(key => {
-                            const icon = document.getElementById('sort-icon-' + key);
-                            if (icon) {
-                                if (listSortKey === key) {
-                                    icon.innerHTML = listSortOrder === 'asc' ? '▲' : '▼';
-                                    icon.style.opacity = '1';
-                                } else {
-                                    icon.innerHTML = '↕';
-                                    icon.style.opacity = '0.3';
-                                }
-                            }
-                        });
-
                         if (filtered.length === 0) {
                             tbody.innerHTML = '<tr><td colspan="7" style="text-align:center;padding:30px;color:var(--text-secondary);">' + msg('noAccount') + '</td></tr>';
                             return;
                         }
 
-                        const sortedAccounts = sortAccountList(filtered, listSortKey, listSortOrder);
+                        const sortedAccounts = sortAccountList(filtered, accountSortKey, accountSortOrder);
                         sortedAccounts.forEach(acc => {
                             const tr = document.createElement('tr');
                             if (acc.isCurrent) tr.className = 'current-account';
@@ -3591,6 +3982,7 @@ class DashboardProvider {
                             const statusTitle = acc.isCurrent ? msg('activeStatus') : msg('inactiveStatus');
                             const tierBadge = formatTierBadge(acc.quota && acc.quota.tier);
                             const uq = getUnifiedQuotas(acc);
+                            const tooltip = buildUnifiedTooltip(uq);
 
                             const accSub = (acc.name && acc.name.trim() && acc.name.trim().toLowerCase() !== acc.email.split('@')[0].toLowerCase())
                                 ? '<div style="font-size:10px;color:var(--text-secondary);">' + escapeHtml(acc.name) + '</div>'
@@ -3598,14 +3990,14 @@ class DashboardProvider {
 
                             const actionSwitchHtml = !acc.isCurrent
                                 ? '<button class="teal icon-btn" title="' + escapeHtml(msg('switchBtn')) + '" data-id="' + escapeHtml(acc.id) + '" data-email="' + escapeHtml(acc.email) + '" onclick="switchAccount(this.dataset.id, this.dataset.email)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M8 3 4 7l4 4"/><path d="M4 7h16"/><path d="M16 21l4-4-4-4"/><path d="M20 17H4"/></svg></button>'
-                                : '<span style="font-size:13px;color:#4ade80;margin-right:6px;font-weight:700;" title="' + escapeHtml(msg('currentAccountLabel')) + '">✓</span>';
+                                : '<span style="font-size:13px;color:#22c55e;margin-right:6px;font-weight:700;" title="' + escapeHtml(msg('currentAccountLabel')) + '">✓</span>';
 
                             tr.innerHTML =
                                 '<td><span class="status-dot ' + statusDotClass + '" title="' + escapeHtml(statusTitle) + '"></span></td>' +
                                 '<td><div style="font-weight:600;">' + escapeHtml(acc.email) + '</div>' + accSub + '</td>' +
                                 '<td><span class="tier-pill ' + tierBadge.cls + '">' + tierBadge.text + '</span></td>' +
-                                '<td>' + renderTablePoolCellHtml(uq.gemini, uq.state, uq.errorMessage) + '</td>' +
-                                '<td>' + renderTablePoolCellHtml(uq.claude, uq.state, uq.errorMessage) + '</td>' +
+                                '<td>' + renderTablePoolCellHtml(uq.gemini, uq.state, uq.errorMessage, tooltip) + '</td>' +
+                                '<td>' + renderTablePoolCellHtml(uq.claude, uq.state, uq.errorMessage, tooltip) + '</td>' +
                                 '<td style="color:var(--text-secondary);font-size:11px;">' + lastUsedStr + '</td>' +
                                 '<td style="text-align:right;">' +
                                     '<div class="btn-group" style="justify-content:flex-end;">' +
@@ -3621,6 +4013,7 @@ class DashboardProvider {
 
                     function render() {
                         renderSummaryBar();
+                        updateSortControls();
                         const grid = document.getElementById('accountGridContainer');
                         if (!grid) {
                             updateViewUI();
@@ -3628,8 +4021,6 @@ class DashboardProvider {
                         }
                         grid.innerHTML = '';
 
-                        const gridSortEl = document.getElementById('gridSortSelect');
-                        if (gridSortEl) gridSortEl.value = gridSortKey;
                         ['all', 'ready', 'low'].forEach(f => {
                             const el = document.getElementById('filter' + f.charAt(0).toUpperCase() + f.slice(1) + 'Btn');
                             if (el) el.classList.toggle('active', f === accountFilter);
@@ -3648,8 +4039,7 @@ class DashboardProvider {
                             return;
                         }
 
-                        const sortOrder = (gridSortKey === 'email') ? 'asc' : 'desc';
-                        const sorted = sortAccountList(filtered, gridSortKey, sortOrder);
+                        const sorted = sortAccountList(filtered, accountSortKey, accountSortOrder);
                         const geminiIcon = getModelLogoSvg('gemini');
                         const claudeIcon = getModelLogoSvg('claude');
 
@@ -3658,6 +4048,7 @@ class DashboardProvider {
                             card.className = 'account-card' + (acc.isCurrent ? ' current-account' : '');
 
                             const uq = getUnifiedQuotas(acc);
+                            const tooltip = buildUnifiedTooltip(uq);
                             const tierBadge = formatTierBadge(acc.quota && acc.quota.tier);
                             const lastUsedDate = new Date(acc.last_used || 0);
                             const lastUsedStr = acc.last_used
@@ -3667,8 +4058,8 @@ class DashboardProvider {
                             let bodyHtml = '';
                             if (uq.state === 'ready') {
                                 bodyHtml = '<div class="pool-list">' +
-                                    renderPoolRowHtml('Gemini', geminiIcon, uq.gemini) +
-                                    renderPoolRowHtml('Claude', claudeIcon, uq.claude) +
+                                    renderPoolRowHtml('Gemini', geminiIcon, uq.gemini, tooltip) +
+                                    renderPoolRowHtml('Claude', claudeIcon, uq.claude, tooltip) +
                                 '</div>';
                             } else if (uq.state === 'forbidden') {
                                 bodyHtml = '<div class="pool-empty-state error">' +
@@ -4024,6 +4415,23 @@ class DashboardProvider {
                     }
 
                     render();
+
+                    // Live countdown tick every 30s (0 API calls) so 5H/WK timers update automatically on bars
+                    setInterval(() => {
+                        if (!document.hidden && currentView !== 'token') {
+                            render();
+                            if (currentView === 'list') renderListView();
+                        }
+                    }, 30000);
+
+                    if (typeof document.addEventListener === 'function') {
+                        document.addEventListener('visibilitychange', () => {
+                            if (!document.hidden && currentView !== 'token') {
+                                render();
+                                if (currentView === 'list') renderListView();
+                            }
+                        });
+                    }
                 </script>
             </body>
             </html>`;

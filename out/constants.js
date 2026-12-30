@@ -32,8 +32,9 @@ var __importStar = (this && this.__importStar) || (function () {
         return result;
     };
 })();
+exports.loadIndex = exports.WARMUP_GUARD_FILE = exports.GENERATE_CONTENT_ENDPOINTS = exports.QUOTA_SUMMARY_URL = exports.LOAD_CODE_ASSIST_URL = exports.QUOTA_API_URL = void 0;
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.DB_KEY_ONBOARDING = exports.DB_KEY_UNIFIED_STATE = exports.DB_KEY_AGENT_STATE = exports.OAUTH_SCOPES = exports.AUTH_URL = exports.USERINFO_URL = exports.CLI_SESSION_PATH = exports.VSCDB_PATH = exports.TOKEN_CACHE_FILE = exports.ACCOUNTS_DIR = exports.ACCOUNTS_INDEX_FILE = exports.DATA_DIR = exports.ANTIGRAVITY_USER_AGENT = exports.ANTIGRAVITY_VERSION = exports.QUOTA_SUMMARY_URL = exports.LOAD_CODE_ASSIST_URL = exports.QUOTA_API_URL = exports.QUOTA_SUMMARY_ENDPOINTS = exports.LOAD_CODE_ASSIST_ENDPOINTS = exports.QUOTA_API_ENDPOINTS = exports.TOKEN_URL = exports.CLIENT_SECRET = exports.CLIENT_ID = void 0;
+exports.DB_KEY_ONBOARDING = exports.DB_KEY_UNIFIED_STATE = exports.DB_KEY_AGENT_STATE = exports.OAUTH_SCOPES = exports.AUTH_URL = exports.USERINFO_URL = exports.CLI_SESSION_PATH = exports.VSCDB_PATH = exports.TOKEN_CACHE_FILE = exports.WARMUP_GUARD_FILE = exports.ACCOUNTS_DIR = exports.ACCOUNTS_INDEX_FILE = exports.DATA_DIR = exports.ANTIGRAVITY_USER_AGENT = exports.ANTIGRAVITY_VERSION = exports.GENERATE_CONTENT_ENDPOINTS = exports.QUOTA_SUMMARY_URL = exports.LOAD_CODE_ASSIST_URL = exports.QUOTA_API_URL = exports.QUOTA_SUMMARY_ENDPOINTS = exports.LOAD_CODE_ASSIST_ENDPOINTS = exports.QUOTA_API_ENDPOINTS = exports.TOKEN_URL = exports.CLIENT_SECRET = exports.CLIENT_ID = void 0;
 exports.getAntigravityDataDir = getAntigravityDataDir;
 exports.migrateDataDir = migrateDataDir;
 exports.getAntigravityDbCandidates = getAntigravityDbCandidates;
@@ -60,6 +61,11 @@ exports.QUOTA_SUMMARY_ENDPOINTS = [
     "https://cloudcode-pa.googleapis.com/v1internal:retrieveUserQuotaSummary",
     "https://daily-cloudcode-pa.sandbox.googleapis.com/v1internal:retrieveUserQuotaSummary"
 ];
+exports.GENERATE_CONTENT_ENDPOINTS = [
+    "https://daily-cloudcode-pa.googleapis.com/v1internal:generateContent",
+    "https://cloudcode-pa.googleapis.com/v1internal:generateContent",
+    "https://daily-cloudcode-pa.sandbox.googleapis.com/v1internal:generateContent"
+];
 exports.QUOTA_API_URL = exports.QUOTA_API_ENDPOINTS[0];
 exports.LOAD_CODE_ASSIST_URL = exports.LOAD_CODE_ASSIST_ENDPOINTS[0];
 exports.QUOTA_SUMMARY_URL = exports.QUOTA_SUMMARY_ENDPOINTS[0];
@@ -73,6 +79,7 @@ exports.DATA_DIR = (process.env.ANTIGRAVITY_RELAY_DATA_DIR && process.env.ANTIGR
 exports.ACCOUNTS_INDEX_FILE = path.join(exports.DATA_DIR, "accounts.json");
 exports.ACCOUNTS_DIR = path.join(exports.DATA_DIR, "accounts");
 exports.TOKEN_CACHE_FILE = path.join(exports.DATA_DIR, "token_stats_cache.json");
+exports.WARMUP_GUARD_FILE = path.join(exports.DATA_DIR, "warmup_guard.json");
 /**
  * Get the cross-platform Antigravity root data directory (~/.gemini/antigravity)
  * Supports ANTIGRAVITY_DATA_DIR env var and custom overridePath

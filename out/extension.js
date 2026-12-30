@@ -1130,9 +1130,12 @@ function activate(context) {
                     modelGroupManager_1.ModelGroupManager.syncDiscoveredGroups(discovered);
                 }
             }
-            // Persist healthy quota snapshot to account file
+            // Persist healthy quota snapshot to account file and push live update to open Dashboard
             if (quota && !quota.is_error && index.current_account_id) {
                 accountManager_1.AccountManager.saveAccountQuota(index.current_account_id, quota);
+                if (!options.skipDashboardPost) {
+                    dashboardProvider_1.DashboardProvider.postUpdate();
+                }
             }
             // Load group configuration
             const groupsConfig = modelGroupManager_1.ModelGroupManager.loadGroups();
@@ -1336,6 +1339,67 @@ function activate(context) {
     context.subscriptions.push(reconnectCommand);
     // --- Periodic Auto-Refresh ---
     let autoRefreshTimer;
+    let poolAutoRefreshInProgress = false;
+    async function refreshPoolAccountsBackground(intervalMs) {
+        if (poolAutoRefreshInProgress || warmupState.running) {
+            return;
+        }
+        poolAutoRefreshInProgress = true;
+        try {
+            const index = accountManager_1.AccountManager.loadIndex();
+            const entries = Array.isArray(index.accounts) ? index.accounts : [];
+            const minAgeMs = Math.max(90 * 1000, Math.floor(intervalMs * 0.75));
+            for (const accSum of entries) {
+                if (warmupState.running) {
+                    break;
+                }
+                if (accSum.id === index.current_account_id) {
+                    continue; // Already refreshed by updateStatusBar()
+                }
+                let fullAcc;
+                try {
+                    fullAcc = accountManager_1.AccountManager.loadAccount(accSum.id);
+                }
+                catch (_) {
+                    continue;
+                }
+                if (!fullAcc || !fullAcc.token || !fullAcc.token.refresh_token) {
+                    continue;
+                }
+                const fetchedAt = (fullAcc.cached_quota && fullAcc.cached_quota.fetched_at) || 0;
+                if (fetchedAt > 0 && Date.now() - fetchedAt < minAgeMs) {
+                    continue;
+                }
+                const jitterMs = 1500 + Math.floor(Math.random() * 1001);
+                await new Promise(resolve => setTimeout(resolve, jitterMs));
+                if (warmupState.running) {
+                    break;
+                }
+                try {
+                    const token = await ensureValidAccountToken(fullAcc);
+                    accountManager_1.AccountManager.clearQuotaCache(token.access_token);
+                    const freshQuota = await accountManager_1.AccountManager.fetchQuotaCached(token.access_token);
+                    if (freshQuota && freshQuota.error_status === 429) {
+                        console.warn('[Relay] Background pool refresh hit HTTP 429; pausing remaining accounts this cycle.');
+                        break;
+                    }
+                    if (freshQuota && !freshQuota.is_error) {
+                        accountManager_1.AccountManager.saveAccountQuota(accSum.id, freshQuota);
+                        dashboardProvider_1.DashboardProvider.postUpdate();
+                    }
+                }
+                catch (err) {
+                    if (err && err.response && err.response.status === 429) {
+                        console.warn('[Relay] Background pool refresh aborted on HTTP 429.');
+                        break;
+                    }
+                }
+            }
+        }
+        finally {
+            poolAutoRefreshInProgress = false;
+        }
+    }
     function setupAutoRefresh() {
         // Clear existing timer
         if (autoRefreshTimer) {
@@ -1348,12 +1412,25 @@ function activate(context) {
         if (intervalMinutes > 0) {
             const intervalMs = intervalMinutes * 60 * 1000;
             autoRefreshTimer = setInterval(async () => {
-                // Sync with IDE account first, then refresh status bar
+                // Sync with IDE account first, force-clear active token cache, then refresh status bar + pool
                 const changed = await syncWithIdeAccount();
                 if (changed) {
                     dashboardProvider_1.DashboardProvider.refresh();
                 }
-                updateStatusBar();
+                try {
+                    const idx = accountManager_1.AccountManager.loadIndex();
+                    if (idx.current_account_id) {
+                        const cur = accountManager_1.AccountManager.loadAccount(idx.current_account_id);
+                        if (cur && cur.token && cur.token.access_token) {
+                            accountManager_1.AccountManager.clearQuotaCache(cur.token.access_token);
+                        }
+                    }
+                }
+                catch (_) { }
+                await updateStatusBar();
+                if (dashboardProvider_1.DashboardProvider._currentPanel) {
+                    refreshPoolAccountsBackground(intervalMs);
+                }
             }, intervalMs);
             console.log(`Antigravity Relay: Auto-refresh enabled (interval: ${intervalMinutes} min)`);
         }
@@ -2408,6 +2485,297 @@ function activate(context) {
             vscode.window.showErrorMessage(`Token stats refresh failed: ${e.message || e}`);
         }
     });
+    const WARMUP_INTERVAL_MIN_SEC = 25;
+    const WARMUP_INTERVAL_MAX_SEC = 42;
+    const buildWarmupStatePayload = (overrides = {}) => {
+        const guard = accountManager_1.AccountManager.getWarmupGuardStatus();
+        return {
+            running: false,
+            cancelRequested: false,
+            current: 0,
+            total: 0,
+            currentEmail: '',
+            waitSeconds: 0,
+            activated: 0,
+            skipped: 0,
+            skippedActive5h: 0,
+            skippedExhausted: 0,
+            skippedCooldown: 0,
+            errors: 0,
+            lastMessage: '',
+            hourlyCount: guard.hourlyCount,
+            hourlyLimit: guard.hourlyLimit,
+            dailyCount: guard.dailyCount,
+            dailyLimit: guard.dailyLimit,
+            cooldownRemainingSec: guard.cooldownRemainingSec,
+            ...overrides
+        };
+    };
+    let warmupState = buildWarmupStatePayload();
+    const syncWarmupGuardMetrics = () => {
+        const guard = accountManager_1.AccountManager.getWarmupGuardStatus();
+        warmupState.hourlyCount = guard.hourlyCount;
+        warmupState.hourlyLimit = guard.hourlyLimit;
+        warmupState.dailyCount = guard.dailyCount;
+        warmupState.dailyLimit = guard.dailyLimit;
+        warmupState.cooldownRemainingSec = guard.cooldownRemainingSec;
+    };
+    const broadcastWarmupStatus = () => {
+        try {
+            syncWarmupGuardMetrics();
+            dashboardProvider_1.DashboardProvider.postWarmupStatus({ ...warmupState });
+        }
+        catch (_) { }
+    };
+    let getWarmupStatusCommand = vscode.commands.registerCommand('antigravityRelay.getWarmupStatus', () => {
+        syncWarmupGuardMetrics();
+        return { ...warmupState };
+    });
+    let stopWarmup5hQueueCommand = vscode.commands.registerCommand('antigravityRelay.stopWarmup5hQueue', () => {
+        if (warmupState.running) {
+            warmupState.cancelRequested = true;
+            warmupState.lastMessage = 'Đang dừng hàng đợi...';
+            broadcastWarmupStatus();
+        }
+        return { ...warmupState };
+    });
+    let warmup5hQueueCommand = vscode.commands.registerCommand('antigravityRelay.warmup5hQueue', async () => {
+        if (warmupState.running) {
+            vscode.window.showInformationMessage(`Warmup 5H đang chạy (${warmupState.current}/${warmupState.total}).`);
+            return { ...warmupState };
+        }
+        const guardNow = accountManager_1.AccountManager.getWarmupGuardStatus();
+        if (guardNow.cooldownRemainingSec > 0) {
+            const mins = Math.ceil(guardNow.cooldownRemainingSec / 60);
+            warmupState = buildWarmupStatePayload({
+                lastMessage: `Bộ đếm an toàn đang tạm khóa ${mins} phút sau cảnh báo ${guardNow.lastReason || '429/403'}.`
+            });
+            broadcastWarmupStatus();
+            vscode.window.showWarningMessage(`Warmup 5H: bộ đếm chống gắn cờ đang tạm nghỉ còn ~${mins} phút (${guardNow.hourlyCount}/${guardNow.hourlyLimit}/h · ${guardNow.dailyCount}/${guardNow.dailyLimit}/ngày).`);
+            return { ...warmupState };
+        }
+        if (guardNow.hourlyCapReached || guardNow.dailyCapReached) {
+            warmupState = buildWarmupStatePayload({
+                lastMessage: `Đã chạm ngưỡng an toàn (${guardNow.hourlyCount}/${guardNow.hourlyLimit}/h · ${guardNow.dailyCount}/${guardNow.dailyLimit}/ngày).`
+            });
+            broadcastWarmupStatus();
+            vscode.window.showWarningMessage(`Warmup 5H: đã chạm giới hạn an toàn chống gắn cờ (${guardNow.hourlyCount}/${guardNow.hourlyLimit}/h · ${guardNow.dailyCount}/${guardNow.dailyLimit}/ngày). Hãy chờ qua chu kỳ.`);
+            return { ...warmupState };
+        }
+        if (guardNow.scanWaitSec > 0) {
+            warmupState = buildWarmupStatePayload({
+                lastMessage: `Chống bấm đúp: đợi ${guardNow.scanWaitSec}s trước khi quét lại.`
+            });
+            broadcastWarmupStatus();
+            vscode.window.showInformationMessage(`Warmup 5H: vừa quét xong, vui lòng đợi ${guardNow.scanWaitSec}s để tránh spam API.`);
+            return { ...warmupState };
+        }
+        accountManager_1.AccountManager.recordWarmupScan();
+        await syncWithIdeAccount();
+        const index = accountManager_1.AccountManager.loadIndex();
+        const allEntries = Array.isArray(index.accounts) ? index.accounts : [];
+        const candidates = [];
+        let skippedActive5h = 0;
+        let skippedExhausted = 0;
+        let skippedCooldown = 0;
+        let preSkipped = 0;
+        warmupState = buildWarmupStatePayload({
+            running: true,
+            total: allEntries.length,
+            lastMessage: `Đang quét ${allEntries.length} tài khoản (bộ đếm an toàn ${guardNow.hourlyCount}/${guardNow.hourlyLimit}/h · ${guardNow.dailyCount}/${guardNow.dailyLimit}/ngày)...`
+        });
+        broadcastWarmupStatus();
+        for (const sum of allEntries) {
+            try {
+                const fullAcc = accountManager_1.AccountManager.loadAccount(sum.id);
+                if (!fullAcc || !fullAcc.token || !fullAcc.token.refresh_token) {
+                    preSkipped++;
+                    continue;
+                }
+                const cachedQuota = accountManager_1.AccountManager.getQuota(fullAcc);
+                if (accountManager_1.AccountManager.hasActive5hTimer(cachedQuota)) {
+                    skippedActive5h++;
+                    preSkipped++;
+                    continue;
+                }
+                const summary = accountManager_1.AccountManager.getAccountRelaySummary(fullAcc);
+                const gemSummary = summary && summary.groups && summary.groups.gemini;
+                if (gemSummary && typeof gemSummary.pctWeekly === 'number' && gemSummary.pctWeekly <= 0) {
+                    skippedExhausted++;
+                    preSkipped++;
+                    continue;
+                }
+                const guardCheck = accountManager_1.AccountManager.canWarmupAccount(sum.id);
+                if (!guardCheck.allowed) {
+                    skippedCooldown++;
+                    preSkipped++;
+                    continue;
+                }
+                const wkResetMs = (gemSummary && gemSummary.resetWeeklyAtMs) || Number.MAX_SAFE_INTEGER;
+                candidates.push({ id: sum.id, email: fullAcc.email || sum.email || sum.id, wkResetMs });
+            }
+            catch (_) {
+                preSkipped++;
+            }
+        }
+        candidates.sort((a, b) => a.wkResetMs - b.wkResetMs);
+        if (candidates.length === 0) {
+            const gAfter = accountManager_1.AccountManager.getWarmupGuardStatus();
+            const reasonParts = [];
+            if (skippedActive5h > 0)
+                reasonParts.push(`${skippedActive5h}/${allEntries.length} đã có 5H chạy`);
+            if (skippedExhausted > 0)
+                reasonParts.push(`${skippedExhausted} hết WK`);
+            if (skippedCooldown > 0)
+                reasonParts.push(`${skippedCooldown} đang cooldown an toàn`);
+            const detail = reasonParts.length > 0 ? reasonParts.join(', ') : 'không có tài khoản khả dụng';
+            const msgText = `Không có acc nào cần kích hoạt (${detail}) · An toàn: ${gAfter.hourlyCount}/${gAfter.hourlyLimit}/h, ${gAfter.dailyCount}/${gAfter.dailyLimit}/ngày.`;
+            warmupState = buildWarmupStatePayload({
+                running: false,
+                skipped: preSkipped,
+                skippedActive5h,
+                skippedExhausted,
+                skippedCooldown,
+                lastMessage: msgText
+            });
+            broadcastWarmupStatus();
+            vscode.window.showInformationMessage(`Warmup 5H: ${msgText}`);
+            return { ...warmupState };
+        }
+        warmupState = buildWarmupStatePayload({
+            running: true,
+            current: 0,
+            total: candidates.length,
+            currentEmail: candidates[0].email,
+            skipped: preSkipped,
+            skippedActive5h,
+            skippedExhausted,
+            skippedCooldown,
+            lastMessage: `Bắt đầu warmup ${candidates.length} acc chưa chạy 5H...`
+        });
+        broadcastWarmupStatus();
+        try {
+            for (let i = 0; i < candidates.length; i++) {
+                if (warmupState.cancelRequested) {
+                    break;
+                }
+                const cand = candidates[i];
+                const gate = accountManager_1.AccountManager.canWarmupAccount(cand.id);
+                if (!gate.allowed) {
+                    warmupState.skipped++;
+                    warmupState.skippedCooldown++;
+                    if (gate.reason === 'hourly_cap' || gate.reason === 'daily_cap' || gate.reason === 'circuit_breaker') {
+                        warmupState.lastMessage = `Dừng hàng đợi: chạm bộ đếm an toàn (${gate.reason}).`;
+                        break;
+                    }
+                    warmupState.lastMessage = `Bỏ qua ${cand.email} (đang cooldown an toàn).`;
+                    broadcastWarmupStatus();
+                    continue;
+                }
+                warmupState.current = i + 1;
+                warmupState.currentEmail = cand.email;
+                warmupState.waitSeconds = 0;
+                warmupState.lastMessage = `Đang kiểm tra & kích hoạt 5H cho ${cand.email}...`;
+                broadcastWarmupStatus();
+                let didPing = false;
+                try {
+                    const account = accountManager_1.AccountManager.loadAccount(cand.id);
+                    const token = await ensureValidAccountToken(account);
+                    const res = await accountManager_1.AccountManager.warmup5hQuota(token.access_token);
+                    if (res && res.quota && !res.quota.is_error) {
+                        const freshAcc = accountManager_1.AccountManager.loadAccount(cand.id);
+                        freshAcc.last_used = Date.now();
+                        accountManager_1.AccountManager.saveAccount(freshAcc);
+                        accountManager_1.AccountManager.saveAccountQuota(cand.id, res.quota);
+                        dashboardProvider_1.DashboardProvider.postUpdate();
+                        accountTreeProvider.refresh();
+                        updateStatusBar();
+                    }
+                    logRelay(`[Warmup] ${cand.email}: status=${res && res.status || 'unknown'} model=${res && res.modelId || '-'} has5h=${Boolean(res && res.has5h)}${res && res.error ? ' err=' + res.error : ''}`);
+                    if (res && res.status === 'activated') {
+                        warmupState.activated++;
+                        didPing = true;
+                        accountManager_1.AccountManager.recordWarmupPing(cand.id);
+                        warmupState.lastMessage = `Đã bật 5H cho ${cand.email} (${res.modelId || 'gemini'}).`;
+                    }
+                    else if (res && res.status === 'skipped_active') {
+                        warmupState.skipped++;
+                        warmupState.skippedActive5h++;
+                        warmupState.lastMessage = `Bỏ qua ${cand.email} (5H đã tự chạy trên server).`;
+                    }
+                    else if (res && res.status === 'skipped_exhausted') {
+                        warmupState.skipped++;
+                        warmupState.skippedExhausted++;
+                        warmupState.lastMessage = `Bỏ qua ${cand.email} (hết 0% quota tuần).`;
+                    }
+                    else if (res && res.status === 'rate_limited') {
+                        warmupState.errors++;
+                        accountManager_1.AccountManager.tripWarmupCircuitBreaker(res.error || 'HTTP 429');
+                        warmupState.cancelRequested = true;
+                        warmupState.lastMessage = `Gặp HTTP 429 ở ${cand.email} -> khóa an toàn 15 phút.`;
+                        vscode.window.showWarningMessage('Warmup 5H: gặp HTTP 429, bộ đếm chống gắn cờ đã ngắt hàng đợi & tạm khóa 15 phút để bảo vệ tài khoản.');
+                        break;
+                    }
+                    else {
+                        warmupState.errors++;
+                        if (res && res.error && (res.error.includes('403') || res.error.includes('Forbidden'))) {
+                            accountManager_1.AccountManager.tripWarmupCircuitBreaker(res.error);
+                            warmupState.cancelRequested = true;
+                            warmupState.lastMessage = `Gặp HTTP 403 ở ${cand.email} -> khóa an toàn 15 phút.`;
+                            vscode.window.showWarningMessage('Warmup 5H: gặp HTTP 403, tự động dừng & tạm khóa 15 phút để tránh gắn cờ.');
+                            break;
+                        }
+                        warmupState.lastMessage = `Lỗi ${cand.email}: ${(res && res.error) || 'Unknown error'}`;
+                    }
+                }
+                catch (err) {
+                    warmupState.errors++;
+                    warmupState.lastMessage = `Lỗi ${cand.email}: ${err && err.message ? err.message : err}`;
+                }
+                broadcastWarmupStatus();
+                if (i < candidates.length - 1 && didPing && !warmupState.cancelRequested) {
+                    const postPingGate = accountManager_1.AccountManager.getWarmupGuardStatus();
+                    if (postPingGate.hourlyCapReached || postPingGate.dailyCapReached) {
+                        warmupState.lastMessage = `Chạm ngưỡng an toàn (${postPingGate.hourlyCount}/${postPingGate.hourlyLimit}/h), tự động dừng hàng đợi.`;
+                        break;
+                    }
+                    const baseDelay = WARMUP_INTERVAL_MIN_SEC + Math.floor(Math.random() * (WARMUP_INTERVAL_MAX_SEC - WARMUP_INTERVAL_MIN_SEC + 1));
+                    for (let rem = baseDelay; rem > 0; rem--) {
+                        if (warmupState.cancelRequested) {
+                            break;
+                        }
+                        warmupState.waitSeconds = rem;
+                        broadcastWarmupStatus();
+                        await new Promise(resolve => setTimeout(resolve, 1000));
+                    }
+                    warmupState.waitSeconds = 0;
+                }
+            }
+        }
+        finally {
+            const wasCancelled = warmupState.cancelRequested;
+            syncWarmupGuardMetrics();
+            const gEnd = accountManager_1.AccountManager.getWarmupGuardStatus();
+            const summaryMsg = wasCancelled
+                ? `Đã dừng (${warmupState.activated} bật 5H, ${warmupState.skippedActive5h} đã có 5H, ${warmupState.errors} lỗi · An toàn ${gEnd.hourlyCount}/${gEnd.hourlyLimit}/h)`
+                : `Hoàn tất: bật ${warmupState.activated} · đã có 5H: ${warmupState.skippedActive5h} · lỗi: ${warmupState.errors} · An toàn: ${gEnd.hourlyCount}/${gEnd.hourlyLimit}/h, ${gEnd.dailyCount}/${gEnd.dailyLimit}/ngày`;
+            warmupState = buildWarmupStatePayload({
+                running: false,
+                cancelRequested: false,
+                activated: warmupState.activated,
+                skipped: warmupState.skipped,
+                skippedActive5h: warmupState.skippedActive5h,
+                skippedExhausted: warmupState.skippedExhausted,
+                skippedCooldown: warmupState.skippedCooldown,
+                errors: warmupState.errors,
+                lastMessage: summaryMsg
+            });
+            broadcastWarmupStatus();
+            dashboardProvider_1.DashboardProvider.postUpdate();
+            vscode.window.showInformationMessage(`Warmup 5H: ${summaryMsg}`);
+        }
+        return { ...warmupState };
+    });
     let getAutoRotateStatusCommand = vscode.commands.registerCommand('antigravityRelay.getAutoRotateStatus', () => {
         const cfg = getAutoRotateConfig();
         const recent = pruneAutoRotateTimestamps();
@@ -2574,7 +2942,7 @@ function activate(context) {
             }
         }));
     }
-    context.subscriptions.push(refreshCommand, addAccountCommand, switchAccountCommand, deleteAccountCommand, openDashboardCommand, refreshAccountCommand, refreshAllAccountsCommand, openSwitchLogsCommand, diagnoseEnvironmentCommand, refreshTokenStatsCommand, getAutoRotateStatusCommand, importAccountsFromFolderCommand);
+    context.subscriptions.push(refreshCommand, addAccountCommand, switchAccountCommand, deleteAccountCommand, openDashboardCommand, refreshAccountCommand, refreshAllAccountsCommand, openSwitchLogsCommand, diagnoseEnvironmentCommand, refreshTokenStatsCommand, getAutoRotateStatusCommand, importAccountsFromFolderCommand, getWarmupStatusCommand, stopWarmup5hQueueCommand, warmup5hQueueCommand);
     // --- Startup sync with IDE live login state ---
     setTimeout(async () => {
         try {

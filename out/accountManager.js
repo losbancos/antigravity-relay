@@ -36,6 +36,7 @@ Object.defineProperty(exports, "__esModule", { value: true });
 exports.AccountManager = void 0;
 const fs = __importStar(require("fs"));
 const path = __importStar(require("path"));
+const crypto = __importStar(require("crypto"));
 const httpClient_1 = require("./httpClient");
 const constants_1 = require("./constants");
 class AccountManager {
@@ -1083,6 +1084,344 @@ class AccountManager {
             blocking_reset_at: allSummary.blockingResetAtMs,
             earliest_reset_at: futureResets.length > 0 ? Math.min(...futureResets) : 0,
             groups
+        };
+    }
+    static warmupGuardLimits() {
+        return {
+            hourlyLimit: 4,
+            dailyLimit: 10,
+            perAccountCooldownMs: 4.5 * 3600 * 1000,
+            circuitBreakerMs: 15 * 60 * 1000,
+            scanDebounceMs: 15 * 1000
+        };
+    }
+    static _loadWarmupGuardRaw() {
+        const defaults = { pings: [], perAccount: {}, cooldownUntil: 0, lastScanAt: 0, lastReason: '' };
+        try {
+            if (fs.existsSync(constants_1.WARMUP_GUARD_FILE)) {
+                const parsed = JSON.parse(fs.readFileSync(constants_1.WARMUP_GUARD_FILE, 'utf8'));
+                if (parsed && typeof parsed === 'object') {
+                    return {
+                        pings: Array.isArray(parsed.pings) ? parsed.pings.filter(n => typeof n === 'number' && Number.isFinite(n)) : [],
+                        perAccount: (parsed.perAccount && typeof parsed.perAccount === 'object') ? parsed.perAccount : {},
+                        cooldownUntil: typeof parsed.cooldownUntil === 'number' ? parsed.cooldownUntil : 0,
+                        lastScanAt: typeof parsed.lastScanAt === 'number' ? parsed.lastScanAt : 0,
+                        lastReason: typeof parsed.lastReason === 'string' ? parsed.lastReason : ''
+                    };
+                }
+            }
+        }
+        catch (_) { }
+        return defaults;
+    }
+    static _saveWarmupGuardRaw(guard) {
+        try {
+            constants_1.migrateDataDir();
+            fs.writeFileSync(constants_1.WARMUP_GUARD_FILE, JSON.stringify(guard, null, 2), 'utf8');
+        }
+        catch (e) {
+            console.warn('[Relay] Failed to persist warmup guard:', e && e.message ? e.message : e);
+        }
+    }
+    /**
+     * Return pruned anti-flagging safety counters (hourly/daily caps, circuit-breaker cooldown).
+     */
+    static getWarmupGuardStatus(nowMs = Date.now()) {
+        const limits = this.warmupGuardLimits();
+        const guard = this._loadWarmupGuardRaw();
+        const oneDayAgo = nowMs - 24 * 3600 * 1000;
+        const oneHourAgo = nowMs - 3600 * 1000;
+        guard.pings = guard.pings.filter(ts => ts > oneDayAgo && ts <= nowMs + 60000);
+        for (const [accId, ts] of Object.entries(guard.perAccount)) {
+            if (typeof ts !== 'number' || nowMs - ts > 7 * 24 * 3600 * 1000) {
+                delete guard.perAccount[accId];
+            }
+        }
+        const hourlyCount = guard.pings.filter(ts => ts > oneHourAgo).length;
+        const dailyCount = guard.pings.length;
+        const cooldownRemainingMs = guard.cooldownUntil > nowMs ? (guard.cooldownUntil - nowMs) : 0;
+        const scanWaitMs = (guard.lastScanAt && (nowMs - guard.lastScanAt) < limits.scanDebounceMs)
+            ? (limits.scanDebounceMs - (nowMs - guard.lastScanAt))
+            : 0;
+        return {
+            hourlyCount,
+            hourlyLimit: limits.hourlyLimit,
+            dailyCount,
+            dailyLimit: limits.dailyLimit,
+            hourlyCapReached: hourlyCount >= limits.hourlyLimit,
+            dailyCapReached: dailyCount >= limits.dailyLimit,
+            cooldownUntil: guard.cooldownUntil || 0,
+            cooldownRemainingSec: Math.ceil(cooldownRemainingMs / 1000),
+            scanWaitSec: Math.ceil(scanWaitMs / 1000),
+            lastReason: guard.lastReason || '',
+            perAccount: guard.perAccount
+        };
+    }
+    static canWarmupAccount(accountId, nowMs = Date.now()) {
+        const limits = this.warmupGuardLimits();
+        const status = this.getWarmupGuardStatus(nowMs);
+        if (status.cooldownRemainingSec > 0) {
+            return { allowed: false, reason: 'circuit_breaker', waitSec: status.cooldownRemainingSec, status };
+        }
+        if (status.hourlyCapReached) {
+            return { allowed: false, reason: 'hourly_cap', waitSec: 0, status };
+        }
+        if (status.dailyCapReached) {
+            return { allowed: false, reason: 'daily_cap', waitSec: 0, status };
+        }
+        const lastAccAt = Number(status.perAccount[accountId] || 0);
+        if (lastAccAt > 0 && (nowMs - lastAccAt) < limits.perAccountCooldownMs) {
+            const waitSec = Math.ceil((limits.perAccountCooldownMs - (nowMs - lastAccAt)) / 1000);
+            return { allowed: false, reason: 'account_cooldown', waitSec, status };
+        }
+        return { allowed: true, reason: 'ok', waitSec: 0, status };
+    }
+    static recordWarmupScan(nowMs = Date.now()) {
+        const guard = this._loadWarmupGuardRaw();
+        guard.lastScanAt = nowMs;
+        this._saveWarmupGuardRaw(guard);
+    }
+    static recordWarmupPing(accountId, nowMs = Date.now()) {
+        const guard = this._loadWarmupGuardRaw();
+        const oneDayAgo = nowMs - 24 * 3600 * 1000;
+        guard.pings = guard.pings.filter(ts => ts > oneDayAgo && ts <= nowMs + 60000);
+        guard.pings.push(nowMs);
+        if (accountId) {
+            guard.perAccount[accountId] = nowMs;
+        }
+        this._saveWarmupGuardRaw(guard);
+        return this.getWarmupGuardStatus(nowMs);
+    }
+    static tripWarmupCircuitBreaker(reason = 'HTTP 429/403', nowMs = Date.now()) {
+        const limits = this.warmupGuardLimits();
+        const guard = this._loadWarmupGuardRaw();
+        guard.cooldownUntil = nowMs + limits.circuitBreakerMs;
+        guard.lastReason = String(reason || 'Rate limited');
+        this._saveWarmupGuardRaw(guard);
+        return this.getWarmupGuardStatus(nowMs);
+    }
+    /**
+     * Check whether a 5h bucket has genuinely started counting down (not just Google's default sliding 100% placeholder).
+     */
+    static isStarted5hBucket(bucket) {
+        if (!this.isValid5hBucket(bucket)) {
+            return false;
+        }
+        const desc = String(bucket.description || '').toLowerCase();
+        if (desc.includes('used some') || desc.includes('hit your')) {
+            return true;
+        }
+        if (typeof bucket.remainingFraction === 'number') {
+            return bucket.remainingFraction < 0.999999;
+        }
+        if (typeof bucket.percentage === 'number') {
+            return bucket.percentage < 100;
+        }
+        return false;
+    }
+    /**
+     * Check whether quota data already has an active, un-expired 5-hour timer window.
+     */
+    static hasActive5hTimer(quotaData, nowMs = Date.now()) {
+        if (!quotaData || quotaData.is_error || quotaData.is_forbidden) {
+            return false;
+        }
+        const q = this.normalizeQuotaData(quotaData);
+        const groups = Array.isArray(q.quota_groups) ? q.quota_groups : [];
+        let inspectedGroupBucket = false;
+        for (const g of groups) {
+            const gname = String(g.displayName || '').toLowerCase();
+            if (gname.includes('claude') || gname.includes('gpt') || gname.includes('3p')) {
+                continue;
+            }
+            const buckets = Array.isArray(g.buckets) ? g.buckets : [];
+            for (const b of buckets) {
+                if (this.is5hBucket(b)) {
+                    inspectedGroupBucket = true;
+                    if (this.isStarted5hBucket(b)) {
+                        const resetMs = this.parseResetTimeMs(b.resetTimeRaw || b.resetTime);
+                        if (resetMs && resetMs > nowMs) {
+                            return true;
+                        }
+                    }
+                }
+            }
+        }
+        if (inspectedGroupBucket) {
+            return false;
+        }
+        const models = Array.isArray(q.models) ? q.models : [];
+        for (const m of models) {
+            const mname = `${m.name || ''} ${m.model_id || ''}`.toLowerCase();
+            if (mname.includes('claude') || mname.includes('gpt')) {
+                continue;
+            }
+            if (m.has_5h && typeof m.percentage === 'number' && m.percentage < 100) {
+                const resetMs = this.parseResetTimeMs(m.reset_time_raw || m.reset_time);
+                if (resetMs && resetMs > nowMs) {
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+    /**
+     * Resolve project ID and pick the lightest active Gemini model key for warmup.
+     */
+    static async resolveProjectAndGeminiModel(accessToken, projectId = null) {
+        let finalProjectId = projectId;
+        for (const ep of constants_1.LOAD_CODE_ASSIST_ENDPOINTS) {
+            try {
+                const loadRes = await (0, httpClient_1.httpPost)(ep, { metadata: { ideType: "ANTIGRAVITY" } }, {
+                    headers: {
+                        "Authorization": `Bearer ${accessToken}`,
+                        "User-Agent": constants_1.ANTIGRAVITY_USER_AGENT,
+                        "Accept": "application/json",
+                        "Content-Type": "application/json"
+                    },
+                    timeout: 10000
+                });
+                if (loadRes.status === 200) {
+                    finalProjectId = loadRes.data?.cloudaicompanionProject || finalProjectId;
+                    break;
+                }
+            }
+            catch (e) {
+                const status = e.response?.status;
+                if (status === 401)
+                    throw e;
+                if (status === 429 || status === 403 || (status && status >= 500))
+                    continue;
+                break;
+            }
+        }
+        finalProjectId = finalProjectId || "bamboo-precept-lgxtn";
+        const preferred = [
+            'gemini-helium-low',
+            'gemini-4-neon-low',
+            'gemini-4-carbon-low',
+            'gemini-4-hydrogen-low',
+            'gemini-3.5-flash-lite',
+            'gemini-2.5-flash-lite',
+            'gemini-2.5-flash',
+            'gemini-3-flash'
+        ];
+        let pickedModel = 'gemini-helium-low';
+        for (const ep of constants_1.QUOTA_API_ENDPOINTS) {
+            try {
+                const mr = await (0, httpClient_1.httpPost)(ep, { project: finalProjectId }, {
+                    headers: {
+                        "Authorization": `Bearer ${accessToken}`,
+                        "User-Agent": constants_1.ANTIGRAVITY_USER_AGENT,
+                        "Accept": "application/json",
+                        "Content-Type": "application/json"
+                    },
+                    timeout: 10000
+                });
+                if (mr.status === 200 && mr.data && mr.data.models && typeof mr.data.models === 'object') {
+                    const modelsMap = mr.data.models;
+                    const isUsableGemini = (id) => {
+                        const info = modelsMap[id];
+                        if (!info || info.disabled || info.tagTitle === 'Unavailable')
+                            return false;
+                        const low = id.toLowerCase();
+                        return low.startsWith('gemini-') && !low.endsWith('-disabled') && !low.includes('image');
+                    };
+                    const match = preferred.find(isUsableGemini) || Object.keys(modelsMap).find(isUsableGemini);
+                    if (match) {
+                        pickedModel = match;
+                    }
+                    break;
+                }
+            }
+            catch (e) {
+                const status = e.response?.status;
+                if (status === 401)
+                    throw e;
+                if (status === 429 || status === 403 || (status && status >= 500))
+                    continue;
+                break;
+            }
+        }
+        return { projectId: finalProjectId, modelId: pickedModel };
+    }
+    /**
+     * Trigger a minimal 1-token Gemini call to start the 5H rolling window when not yet active.
+     */
+    static async warmup5hQuota(accessToken, options = {}) {
+        this.clearQuotaCache(accessToken);
+        const liveQuota = await this.fetchQuota(accessToken, options.projectId || null);
+        if (!liveQuota || liveQuota.is_forbidden || liveQuota.is_error) {
+            return {
+                status: 'error',
+                quota: liveQuota || null,
+                error: (liveQuota && liveQuota.error_message) || (liveQuota && liveQuota.is_forbidden ? 'HTTP 403 Forbidden' : 'Failed to fetch live quota')
+            };
+        }
+        if (this.hasActive5hTimer(liveQuota)) {
+            return { status: 'skipped_active', quota: liveQuota };
+        }
+        const summary = this.buildRelaySummary(liveQuota);
+        const geminiGroup = summary && summary.groups && summary.groups.gemini;
+        if (geminiGroup && typeof geminiGroup.pctWeekly === 'number' && geminiGroup.pctWeekly <= 0) {
+            return { status: 'skipped_exhausted', quota: liveQuota };
+        }
+        const { projectId, modelId } = await this.resolveProjectAndGeminiModel(accessToken, options.projectId || null);
+        const payload = {
+            project: projectId,
+            model: modelId,
+            userAgent: "antigravity",
+            requestType: "agent",
+            requestId: `warmup-${crypto.randomUUID()}`,
+            request: {
+                contents: [{ role: "user", parts: [{ text: "ok" }] }],
+                generationConfig: { maxOutputTokens: 1, temperature: 0 }
+            }
+        };
+        let sentOk = false;
+        let lastErr = null;
+        let lastStatus = 0;
+        for (const ep of constants_1.GENERATE_CONTENT_ENDPOINTS) {
+            try {
+                const res = await (0, httpClient_1.httpPost)(ep, payload, {
+                    headers: {
+                        "Authorization": `Bearer ${accessToken}`,
+                        "User-Agent": constants_1.ANTIGRAVITY_USER_AGENT,
+                        "Accept": "application/json",
+                        "Content-Type": "application/json"
+                    },
+                    timeout: 20000
+                });
+                if (res.status >= 200 && res.status < 300) {
+                    sentOk = true;
+                    break;
+                }
+            }
+            catch (e) {
+                lastStatus = e.response?.status || 0;
+                lastErr = e.response?.data?.error?.message || e.message || 'GenerateContent failed';
+                if (lastStatus === 401)
+                    throw e;
+                if (lastStatus === 429) {
+                    return { status: 'rate_limited', error: `HTTP 429: ${lastErr}`, modelId, quota: liveQuota };
+                }
+                if (lastStatus >= 500 || !lastStatus) {
+                    continue;
+                }
+                return { status: 'error', error: `HTTP ${lastStatus}: ${lastErr}`, modelId, quota: liveQuota };
+            }
+        }
+        if (!sentOk) {
+            return { status: 'error', error: lastErr || 'All generateContent endpoints failed', modelId, quota: liveQuota };
+        }
+        await new Promise(resolve => setTimeout(resolve, 1500));
+        this.clearQuotaCache(accessToken);
+        const updatedQuota = await this.fetchQuota(accessToken, projectId);
+        return {
+            status: 'activated',
+            modelId,
+            quota: updatedQuota,
+            has5h: this.hasActive5hTimer(updatedQuota)
         };
     }
     /**

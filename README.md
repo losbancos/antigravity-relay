@@ -33,11 +33,12 @@
 
 | Capability | What It Does |
 | --- | --- |
-| **Unified Multi-Account Dashboard** | View all accounts side-by-side in **Dashboard** (card grid) or **Table** view with a live summary bar (**Accounts Pool**, **Active Account**, **Best Gemini**, **Best Claude**), instant search, status filters, and sorting. |
-| **Consolidated Gemini & Claude Bars** | Merges per-model variants into two clean quota rows (**Gemini** and **Claude**) with color-coded progress bars, effective percentages, reset countdowns, and full per-model breakdown on hover. |
+| **Unified Multi-Account Dashboard** | View all accounts side-by-side in a flat, modern **Dashboard** (card grid) or **Table** view with a summary strip (**Accounts Pool**, **Active Account**, **Best Gemini (5H)**, **Best Claude (WK)**), quick sort pills (**WK Reset**, **5H**, **WK**, **Claude**), and expiring-weekly reminders. |
+| **Consolidated Gemini & Claude Bars** | Displays larger flat telemetry bars showing `5H / <pct>% / <countdown>` and `WK / <pct>% / <countdown>` directly inside each bar (with `Chưa bật` indicator when Google hasn't started the 5H clock yet), color-coded percentages by remaining quota, concise 2-line hover tooltips, and live 30s countdown updates. |
+| **Spaced 5H Warmup Queue** | One-click `🔥 Warmup 5H` button automatically filters accounts without a started 5H timer, pings `v1internal:generateContent` (`maxOutputTokens: 1`) without switching your active IDE account, spaces calls by `25–42s`, and enforces persistent anti-flagging caps (`4/hr`, `10/24h`, `4.5h` per-account cooldown, `15m` circuit breaker on `429`/`403`). |
 | **Zero-Downtime Hot Switch** | Injects credentials + fires `antigravity.handleAuthRefresh` IPC while preserving open tabs, terminals, and editor state (`hot` mode), with `safe` and `advanced` fallbacks. |
 | **Optional Task-Aware Auto-Rotate** | Disabled by default (`antigravityRelay.autoRotateQuota: false`); when enabled in **Tools & Settings**, watches live `trajectorySummaries` (`RUNNING`/`BUSY`) and switches only on `IDLE`. |
-| **Local Token Analytics** | Incrementally scans local `~/.gemini/antigravity` logs with zero network overhead to chart gross vs. billed tokens, cache hit rates, and per-model usage. |
+| **Background Sync & Local Analytics** | Automatically refreshes the active account and pool quotas in the background at your configured interval (plus live 30s Webview countdown ticks), and scans local `~/.gemini/antigravity` logs for token usage stats. |
 
 ---
 
@@ -67,7 +68,7 @@ Choose either of the two installation methods below:
 2. Install via CLI:
 
 ```powershell
-antigravity-ide --install-extension antigravity-relay-1.1.5.vsix
+antigravity-ide --install-extension antigravity-relay-1.2.0.vsix
 ```
 
 Or in Antigravity IDE: open **Extensions** (`Ctrl+Shift+X`) → click `...` (Views and More Actions) → **Install from VSIX...** → select the downloaded `.vsix` file, then reload the window.
@@ -97,7 +98,7 @@ cd antigravity-relay
 npm install --omit=dev
 npm run check
 npx --yes @vscode/vsce package
-antigravity-ide --install-extension antigravity-relay-1.1.5.vsix
+antigravity-ide --install-extension antigravity-relay-1.2.0.vsix
 ```
 
 > **Note:** After installing or updating, run **`Developer: Reload Window`** (`Ctrl+Shift+P`) in Antigravity IDE.
@@ -121,11 +122,12 @@ flowchart LR
 
 ## Key Features
 
-- **Unified Gemini & Claude Quota Tracking**: Combines 5-hour sliding and 7-day weekly windows into clean **Gemini** and **Claude** pool bars across both **Dashboard** (card grid) and **Table** views, with full model-level details on hover.
-- **One-Click Best Account Switching**: The summary strip highlights **Best Gemini** and **Best Claude** across your pool so you can jump to the highest-quota account immediately.
-- **Collapsible Tools & Settings Drawer**: Keeps secondary actions (**Token Login**, **Batch Export/Import**, **Import Folder...**, **Model Grouping**, **Target Clients**, **Auto-refresh**, and optional **Auto-Rotate Relay**) neatly tucked away until needed.
-- **Anti-Crash & Anti-Bounce Guardrails**: Rate-limits backend subprocess restarts, enforces cooldowns between optional automatic rotations (`4m`) and exhausted/error candidates (`5m` / `15m`), and skips disabled accounts.
-- **Cross-Platform Diagnostics**: Windows, macOS, and Linux support with environment checks and rotating switch logs (`%TEMP%/agy_relay_switch_*.log`).
+- **Flat Modern Gemini & Claude Telemetry Bars**: Replaces cluttered badges with clean flat bars (`5H / <pct>% / <countdown>` and `WK / <pct>% / <countdown>`) whose inline percentage changes color by remaining quota (`>50%` green, `21–50%` amber, `≤20%` red), plus a concise 2-line hover summary.
+- **WK Reset Soonest Default Sorting**: Automatically surfaces accounts with remaining weekly quota closest to Google's 7-day reset (`wk_reset`) so usable weekly quota doesn't go to waste, with quick sort pills (`WK Reset`, `5H`, `WK`, `Claude`) and clickable table column headers (`▲ / ▼ / ↕`).
+- **One-Click Spaced 5H Warmup Queue**: Scans saved accounts, skips any whose 5H clock is already running (only targeting `Chưa bật` / unstarted or expired 5H buckets via `remainingFraction` + usage description checks), sends a single minimal `maxOutputTokens: 1` Gemini request spaced `25–42s` apart, and guards against flagging via persistent counters in `~/.antigravity_relay/warmup_guard.json` (`4/hr`, `10/24h`, `4.5h` per-account cooldown, `15s` scan debounce, and `15m` circuit breaker on `429`/`403`).
+- **Live Countdown & Background Pool Sync**: Updates `5H`/`WK` countdown labels every `30s` locally (zero network calls) and syncs open Dashboard bars whenever background `autoRefreshInterval` refreshes the active account and pool.
+- **One-Click Best Account Switching & Collapsible Drawer**: Highlights **Best Gemini (5H)** and **Best Claude (WK)** in the summary strip while keeping **Token Login**, **Batch Export/Import**, **Import Folder...**, **Model Grouping**, **Target Clients**, and **Auto-Rotate Relay** neatly organized in **Tools & Settings**.
+- **Anti-Crash Guardrails**: Rate-limits backend subprocess restarts, enforces cooldowns between optional automatic rotations (`4m`) and exhausted/error candidates (`5m` / `15m`), and skips disabled accounts.
 
 ---
 
@@ -171,6 +173,8 @@ Core settings can be edited directly in **Dashboard → Tools & Settings → Aut
 | `antigravityRelay.batchExportTokens` | Export all saved account tokens as JSON |
 | `antigravityRelay.batchImportTokens` | Import multiple account tokens from JSON |
 | `antigravityRelay.importAccountsFromFolder` | Import saved accounts from a local backup folder |
+| `antigravityRelay.warmup5hQueue` | Run the spaced 5H Warmup queue across accounts without an active 5H timer |
+| `antigravityRelay.stopWarmup5hQueue` | Stop an active 5H Warmup queue |
 | `antigravityRelay.refreshTokenStats` | Rescan local logs and refresh token usage stats |
 | `antigravityRelay.diagnoseEnvironment` | Run environment, DB, and executable diagnostics |
 | `antigravityRelay.openSwitchLogs` | Open the account switching logs directory |
@@ -189,6 +193,7 @@ Core settings can be edited directly in **Dashboard → Tools & Settings → Aut
 
 ## Changelog
 
+- **v1.2.0**: Upgraded Dashboard & Table UI to a flat modern design with full-width telemetry bars (`5H / % / countdown` & `WK / % / countdown`, inline quota-colored percentages, concise 2-line hover tooltips, default **WK Reset Soonest** sorting + quick quota sort pills), added live `30s` Webview countdown ticks + background pool auto-refresh sync, and introduced the **Spaced 5H Warmup Queue** (`🔥 Warmup 5H`) with persistent anti-flagging safety counters (`4/hr`, `10/24h`, `4.5h` per-account cooldown, `15m` `429`/`403` circuit breaker).
 - **v1.1.5**: Redesigned the Dashboard into a unified multi-account grid & table view with consolidated **Gemini** and **Claude** quota bars, summary strip (**Accounts Pool**, **Active Account**, **Best Gemini**, **Best Claude**), search/filter/sort controls, collapsible **Tools & Settings** drawer, production quota endpoint priority with 403 fallback, and `antigravityRelay.autoRotateQuota` disabled by default (`false`).
 - **v1.1.4**: Added `onWebviewPanel:antigravityRelayDashboard` activation event, `switchAck`/`switchDone` handshake with `3.5s` stale-tab auto-recovery notice and `25s` timeout safety, duplicate-panel guard in `DashboardProvider.revive`, and a built-in `Antigravity Relay` OutputChannel.
 - **v1.1.3**: Registered `WebviewPanelSerializer` (`DashboardProvider.revive`) so open Dashboard tabs stay responsive across Extension Host restarts, added instant `⏳ Switching...` button feedback, hardened `switchAccount` argument/error handling, and added explicit reload warning when backend restarts hit the safety rate limit.
